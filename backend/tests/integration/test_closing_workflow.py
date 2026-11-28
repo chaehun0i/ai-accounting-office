@@ -50,7 +50,7 @@ def reviewer(client, owner, connection):
     return {**owner, "Authorization": "Bearer " + token}
 
 
-def test_close_requires_fresh_checks_and_separate_reviewer(api_client, auth_service):
+def test_close_requires_fresh_checks_and_separate_reviewer(api_client, auth_service, db_engine):
     owner, writer, payload, connection = prepare(api_client, auth_service)
     review = reviewer(api_client, owner, connection)
     period_id = payload["accounting_period_id"]
@@ -74,9 +74,38 @@ def test_close_requires_fresh_checks_and_separate_reviewer(api_client, auth_serv
         ).status_code
         == 403
     )
-    submitted = request(
-        api_client, review, f"/closing-runs/{run['id']}/submit", {"reason": "월말 검토"}
+    from tests.integration.test_agent_reporting_tools import runtime_for
+
+    runtime_for(api_client, connection, db_engine)
+    proposal_url = "/agent/proposals/closing-submission"
+    proposal = api_client.get(proposal_url, params={"period_id": period_id}, headers=review)
+    assert proposal.status_code == 200, proposal.text
+    source = proposal.json()["data"]
+    assert source["run_id"] == run["id"] and source["blocker_count"] == 0
+    assert source["source_digest"] == run["source_digest"]
+    assert (
+        api_client.get(proposal_url, params={"period_id": period_id}, headers=writer).status_code
+        == 403
     )
+    assert (
+        api_client.get(
+            proposal_url,
+            params={"period_id": period_id},
+            headers={**review, "X-Company-ID": str(uuid4())},
+        ).status_code
+        == 404
+    )
+    submit_url = f"/closing-runs/{run['id']}/submit"
+    payload = {"reason": "월말 검토", "expected_source_digest": source["source_digest"]}
+    stale = request(api_client, review, submit_url, {**payload, "expected_source_digest": "0" * 64})
+    assert stale.status_code == 409 and stale.json()["code"] == "CLOSING_RUN_STALE"
+    assert api_client.get(f"/closing-runs/{run['id']}/approvals", headers=review).json() == []
+    submitted = request(api_client, review, submit_url, payload, "proposal-submit")
+    assert (
+        request(api_client, review, submit_url, payload, "proposal-submit").json()
+        == submitted.json()
+    )
+    assert request(api_client, review, submit_url, payload).status_code == 409
     assert submitted.status_code == 200, submitted.text
     approval = submitted.json()
     assert (

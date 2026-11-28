@@ -27,6 +27,7 @@ from app.tools.approved_reports import ApprovedReportInput, ApprovedReportResult
 from app.tools.comparatives import ComparisonReadiness
 from app.tools.contracts import Result, ToolContext
 from app.tools.registry import ToolRegistry
+from app.tools.reporting import ClosingData
 
 
 class AgentProposalLine(BaseModel):
@@ -156,6 +157,17 @@ class AgentRuntime:
             lines=lines,
             evidence_count=len(journal.evidence_ids),
             controller_verdict=run.controller_verdict or "REVIEW",
+        )
+
+    def closing_submission_proposal(
+        self, actor: Principal, company: UUID, period_id: UUID
+    ) -> Result[ClosingData]:
+        context = ToolContext(actor, company)
+        self.registry.authorize(context, "period.close")
+        return Result[ClosingData].model_validate(
+            self.registry.execute(
+                "closing.readiness", {"period_id": period_id}, context
+            ).model_dump()
         )
 
     def ask(

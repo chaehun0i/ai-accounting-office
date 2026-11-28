@@ -40,7 +40,9 @@ class ClosingRepository:
         query = select(ClosingRunModel).where(
             ClosingRunModel.company_id == company, ClosingRunModel.id == identifier
         )
-        row = self.session.scalar(query.with_for_update() if lock else query)
+        row = self.session.scalar(
+            query.with_for_update().execution_options(populate_existing=True) if lock else query
+        )
         return entity(row, ClosingRun) if row else None
 
     def runs(self, company: UUID, period: UUID) -> list[ClosingRun]:

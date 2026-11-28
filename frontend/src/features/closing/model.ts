@@ -27,6 +27,7 @@ export type ClosingRun = {
 export type Approval = {
   id: string; action_code: "CLOSE" | "REOPEN"; status: string;
   requester_id: string; reviewer_id: string | null; requested_at: string;
+  target_digest: string;
   reason: string;
 };
 

@@ -15,6 +15,8 @@ from app.identity.auth.api.dependencies import csrf
 from app.jobs.domain.runtime import EventRead, RunRead, StepRead
 from app.tools.approved_reports import ApprovedReportInput, ApprovedSetInput
 from app.tools.comparatives import ComparisonInput
+from app.tools.contracts import Result
+from app.tools.reporting import ClosingData
 
 router = APIRouter(tags=["회계 제안 실행"])
 
@@ -69,6 +71,13 @@ def ask(
     payload: AskAccounting, actor: Actor, company_id: CompanyScope, key: Key, service: Service
 ) -> RunRead:
     return service.ask(actor, company_id, payload.period_id, payload.question, key)
+
+
+@router.get("/agent/proposals/closing-submission", response_model=Result[ClosingData])
+def closing_submission_proposal(
+    period_id: UUID, actor: Actor, company_id: CompanyScope, service: Service
+) -> Result[ClosingData]:
+    return service.closing_submission_proposal(actor, company_id, period_id)
 
 
 @router.post("/agent/queries/accounting-team", response_model=RunRead, dependencies=[Depends(csrf)])

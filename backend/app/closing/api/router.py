@@ -16,6 +16,7 @@ from app.closing.api.schemas import (
     ApprovalDecision,
     ApprovalRead,
     ApprovalRequest,
+    CloseSubmission,
     Finish,
     Reopen,
     Reversal,
@@ -133,13 +134,23 @@ def adjustment(
 )
 def submit(
     run_id: UUID,
-    payload: ApprovalRequest,
+    payload: CloseSubmission,
     actor: Actor,
     company_id: CompanyScope,
     service: Service,
     key: Key,
 ) -> dict[str, Any]:
-    return asdict(service.request_approval(actor, company_id, run_id, "CLOSE", payload.reason, key))
+    return asdict(
+        service.request_approval(
+            actor,
+            company_id,
+            run_id,
+            "CLOSE",
+            payload.reason,
+            key,
+            expected_source_digest=payload.expected_source_digest,
+        )
+    )
 
 
 @router.post(
