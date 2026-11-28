@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authenticatedRequest } from "@/features/auth/session";
 import type { Company } from "@/features/companies/selection-state";
 import { ApiError } from "@/shared/api";
+import { ClosingSubmission } from "./closing-submission";
 import { closingAskHref } from "@/features/ai-team/context";
 import {
   adjustmentLabels, checkLabels,
@@ -205,11 +206,15 @@ export function ClosingWorkspace({ company }: { company: Company }) {
       <section className="panel"><h2>사람 승인과 기간마감</h2>
         {(approvals.length === 0) ? <p>승인 요청이 없습니다.</p> : <ul>{approvals.map(value =>
           <li key={value.id}>{value.action_code} · {value.status} · 요청 {value.requested_at.slice(0, 10)} · {value.reason}</li>)}</ul>}
-        {selected?.status === "CLOSING" && run.status === "ACTIVE" && canClose &&
-          <button disabled={busy || blockers.length > 0} onClick={() => void runCommand(async () => {
-            await command(`/closing-runs/${run.id}/submit`, { reason: "결산 검사 완료 및 기간마감 요청" });
-            return "마감 승인 요청을 등록했습니다. 다른 검토자가 승인해야 합니다.";
-          })}>마감 승인 요청</button>}
+        {selected?.status === "CLOSING" && selected.id === run.accounting_period_id && run.status === "ACTIVE" && canClose &&
+          <ClosingSubmission key={`${company.id}:${selected.id}:${run.id}:${revision}`}
+            companyId={company.id} periodId={selected.id} runId={run.id} busy={busy}
+            submit={digest => void runCommand(async () => {
+              const approval = await command<Approval>(`/closing-runs/${run.id}/submit`, {
+                reason: "결산 검사 근거 확인 후 마감 승인 요청", expected_source_digest: digest,
+              });
+              return `마감 승인 요청 ${approval.id}을 등록했습니다. 다른 검토자가 승인해야 합니다.`;
+            })} />}
         {closeApproval?.status === "PENDING" && canClose &&
           <button disabled={busy} onClick={() => void runCommand(async () => {
             await command(`/closing-approvals/${closeApproval.id}/approve`, { reason: "검사와 근거 확인" });
