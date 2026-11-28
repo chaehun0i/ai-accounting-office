@@ -205,7 +205,16 @@ export function ClosingWorkspace({ company }: { company: Company }) {
 
       <section className="panel"><h2>사람 승인과 기간마감</h2>
         {(approvals.length === 0) ? <p>승인 요청이 없습니다.</p> : <ul>{approvals.map(value =>
-          <li key={value.id}>{value.action_code} · {value.status} · 요청 {value.requested_at.slice(0, 10)} · {value.reason}</li>)}</ul>}
+          <li key={value.id}>{value.action_code} · {value.status} · 요청 {value.requested_at.slice(0, 10)} · {value.reason}
+            <details><summary>승인 요청 기록</summary>
+              <dl>
+                <dt>승인 요청 ID</dt><dd>{value.id}</dd>
+                <dt>요청자</dt><dd>{value.requester_id}</dd>
+                <dt>검토자</dt><dd>{value.reviewer_id ?? "검토 대기"}</dd>
+                <dt>승인 대상 digest</dt><dd><code>{value.target_digest}</code></dd>
+              </dl>
+            </details>
+          </li>)}</ul>}
         {selected?.status === "CLOSING" && selected.id === run.accounting_period_id && run.status === "ACTIVE" && canClose &&
           <ClosingSubmission key={`${company.id}:${selected.id}:${run.id}:${revision}`}
             companyId={company.id} periodId={selected.id} runId={run.id} busy={busy}
