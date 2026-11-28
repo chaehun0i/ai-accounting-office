@@ -37,6 +37,10 @@ class ApprovalRequest(Input):
     reason: str = Field(min_length=1, max_length=2000)
 
 
+class CloseSubmission(ApprovalRequest):
+    expected_source_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
 class ApprovalDecision(ApprovalRequest):
     pass
 

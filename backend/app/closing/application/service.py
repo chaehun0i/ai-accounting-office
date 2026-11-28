@@ -492,7 +492,15 @@ class ClosingService:
             return result
 
     def request_approval(
-        self, actor: Principal, company: UUID, run_id: UUID, action: str, reason: str, key: str
+        self,
+        actor: Principal,
+        company: UUID,
+        run_id: UUID,
+        action: str,
+        reason: str,
+        key: str,
+        *,
+        expected_source_digest: str | None = None,
     ) -> ClosingApproval:
         key = _key(key)
         if action not in {"CLOSE", "REOPEN"} or not reason.strip():
@@ -500,6 +508,8 @@ class ClosingService:
         permission = "period.close" if action == "CLOSE" else "period.reopen.request"
         code = "closing.request." + action.lower()
         fingerprint = stable_digest((str(run_id), action, reason))
+        if expected_source_digest is not None:
+            fingerprint = stable_digest((fingerprint, expected_source_digest))
         with self.factory() as uow:
             require_company(uow, actor, company, permission)
             run = uow.closing.run(company, run_id)
@@ -513,10 +523,19 @@ class ClosingService:
                 result = uow.closing.approval(company, replay[2])
                 assert result is not None
                 return result
+            current = uow.closing.run(company, run_id, lock=True)
+            if current is None:
+                raise ResourceNotFound()
+            run = current
             period = self._period(uow, company, run.accounting_period_id)
             if action == "CLOSE":
                 if period.status != "CLOSING" or run.status != "ACTIVE":
                     raise PeriodNotClosing()
+                if expected_source_digest is not None and (
+                    run.source_digest != expected_source_digest
+                    or uow.closing.runs(company, period.id)[0].id != run.id
+                ):
+                    raise ClosingRunStale()
                 self._fresh(uow, run)
                 checks = uow.closing.checks(company, run.id)
                 if any(c.severity == "BLOCKER" for c in checks):
