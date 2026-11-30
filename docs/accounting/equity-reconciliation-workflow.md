@@ -6,6 +6,8 @@
 
 설계는 연말 physical closing Journal과 SCE의 연결을 허용하지만 `POST_CLOSING`을 월별 soft close의 `ADJUSTED`와 구분한다. 현재 Closing V1·BS/IS는 ADJUSTED를 사용하고 Journal 원천에는 검증된 연말 hard-close 분류가 없다. 기존 Equity Event는 POSTED 자본 라인의 분류이며 과거 IS 순이익을 다시 쓰는 권한이 아니다. 따라서 명시적인 hard-close 단계·원천/표시 계약 없이 PROFIT_TRANSFER Journal을 IS에서 임의 제외하지 않는다.
 
+연말 손익 대체의 승인 대기 결정, 원천 계약과 검증 계획은 [연말 마감 ADR](year-end-closing-adr.md)에 기록한다.
+
 #112의 `PROFIT_TRANSFER_IS_MISMATCH` 차단을 유지한다. 지시된 fallback에 따라 #83의 핵심 UX 중 차단 사유 → 원천 금액·Journal/Evidence → 명시적 분류 검토 → 기존 마감/Notes 독립 승인/Export 경로를 완성한다. 물리적 손익마감이나 전체 제표 세트 승인을 구현 완료로 표시하지 않는다.
 
 ## 사용자 경로
