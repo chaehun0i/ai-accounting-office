@@ -13,4 +13,4 @@
 
 2026-11-12 검증: 로컬 Docker PostgreSQL의 격리 DB `accounting_pilot_test`에서 readiness와 migration lifecycle 2건 통과. liveness 유지, 오류 비밀정보 비노출, 빈/과거/추가 head 차단을 포함한 단위·DB 오류 계약 6건 통과. Ruff/format 및 변경 Application 파일 mypy 통과. 신규 migration은 없고 head는 `034_statement_comparatives`다. 전체 PostgreSQL 회귀·전체 Compose·실제 운영 배포는 이 검증 범위에 포함하지 않는다.
 
-설계 정본의 운영 복구 목표는 RPO 15분 이하, RTO 4시간 이하 및 월간 복원 훈련이다. 기존 로컬 복원 시험은 운영 목표 충족 증명이 아니다. DB와 파일의 일관 백업, 오프사이트 보존, 운영 측정 및 독립 담당자 sign-off가 남아 있다.
+설계 정본의 운영 복구 목표는 RPO 15분 이하, RTO 4시간 이하 및 월간 복원 훈련이다. 기존 로컬 복원 시험은 운영 목표 충족 증명이 아니다. DB와 파일의 일관 백업과 격리 복원은 [회계 DB와 파일의 일관 복구](accounting-recovery.md)를 참조한다. 오프사이트 보존, 운영 측정 및 독립 담당자 sign-off가 남아 있다.
