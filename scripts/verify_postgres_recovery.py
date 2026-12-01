@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.engine import URL
 
 
@@ -30,36 +30,41 @@ def docker(*args: str) -> str:
 
 def fingerprint(url: URL) -> dict[str, object]:
     engine = create_engine(url)
-    result: dict[str, object] = {}
     try:
-        with engine.connect() as connection:
-            tables = connection.execute(
-                text(
-                    "SELECT schemaname, tablename FROM pg_tables "
-                    "WHERE schemaname NOT IN ('pg_catalog', 'information_schema') "
-                    "ORDER BY schemaname, tablename"
-                )
-            ).all()
-            quote = engine.dialect.identifier_preparer.quote
-            for schema, table in tables:
-                rows = connection.execute(
-                    text(
-                        f"SELECT row_to_json(t)::text FROM {quote(schema)}.{quote(table)} t "
-                        "ORDER BY row_to_json(t)::text"
-                    )
-                ).scalars()
-                checksum = hashlib.sha256()
-                count = 0
-                for row in rows:
-                    checksum.update(row.encode())
-                    checksum.update(b"\n")
-                    count += 1
-                result[f"{schema}.{table}"] = {
-                    "rows": count,
-                    "sha256": checksum.hexdigest(),
-                }
+        with engine.begin() as connection:
+            return fingerprint_connection(connection)
     finally:
         engine.dispose()
+
+
+def fingerprint_connection(connection: Connection) -> dict[str, object]:
+    connection.execute(text("SET LOCAL TIME ZONE 'UTC'"))
+    result: dict[str, object] = {}
+    tables = connection.execute(
+        text(
+            "SELECT schemaname, tablename FROM pg_tables "
+            "WHERE schemaname NOT IN ('pg_catalog', 'information_schema') "
+            "ORDER BY schemaname, tablename"
+        )
+    ).all()
+    quote = connection.dialect.identifier_preparer.quote
+    for schema, table in tables:
+        rows = connection.execute(
+            text(
+                f"SELECT row_to_json(t)::text FROM {quote(schema)}.{quote(table)} t "
+                'ORDER BY row_to_json(t)::text COLLATE "C"'
+            )
+        ).scalars()
+        checksum = hashlib.sha256()
+        count = 0
+        for row in rows:
+            checksum.update(row.encode())
+            checksum.update(b"\n")
+            count += 1
+        result[f"{schema}.{table}"] = {
+            "rows": count,
+            "sha256": checksum.hexdigest(),
+        }
     return result
 
 

@@ -17,9 +17,10 @@ def manifest(root: Path) -> dict[str, str]:
         if item.is_symlink() or not item.resolve().is_relative_to(root.resolve()):
             raise ValueError("Storage links are not allowed")
         if item.is_file():
-            result[item.relative_to(root).as_posix()] = hashlib.sha256(
-                item.read_bytes()
-            ).hexdigest()
+            with item.open("rb") as stream:
+                result[item.relative_to(root).as_posix()] = hashlib.file_digest(
+                    stream, "sha256"
+                ).hexdigest()
     return result
 
 
