@@ -88,7 +88,7 @@ PostgreSQL security event와 transaction advisory lock으로 IP prefix당 분당
 | 영역 | 경로 |
 | --- | --- |
 | 인증 | POST /auth/register, /auth/login, /auth/refresh, /auth/logout, /auth/logout-all; GET /auth/me |
-| 회사 | GET/POST /companies; GET/PATCH /companies/{id}; GET /companies/{id}/members |
+| 회사 | GET/POST /companies; GET/PATCH /companies/{id}; GET /companies/{id}/members; PATCH /companies/{id}/members/{user_id}; GET /companies/{id}/membership-changes; POST /companies/{id}/membership-changes/{event_id}/approve |
 | 초대 | GET/POST /companies/{id}/invitations; DELETE /companies/{id}/invitations/{invite_id}; POST /invitations/{token}/accept |
 
 Create/Update/Read/Result 모델은 분리하고 변경 입력은 extra=forbid입니다. Company PATCH는 expected_version과 company_name/address만 허용합니다. 오류는 기존 code/message/request_id/field_errors 계약입니다. `/health`는 DB와 무관한 liveness로 유지합니다. API의 JSON 직렬화는 DB JSON column을 뜻하지 않습니다.
@@ -99,8 +99,14 @@ Create/Update/Read/Result 모델은 분리하고 변경 입력은 extra=forbid�
 
 대기 중인 유효 초대는 기존 취소 명령으로 처리합니다. 목록에는 초대 토큰과 해시가 포함되지 않으며 취소 후에는 기존 토큰으로 수락할 수 없습니다. 회사가 바뀌면 이전 목록과 취소 확인을 비웁니다.
 
-로컬 v0.2.6 「사용자_페르소나_JTBD_권한」 §8과 「Identity_Auth_Session_물리설계」 §4–6은 사용자 계정과 회사 멤버십의 수명주기를 분리하고 요청 시 권한을 재검증하도록 규정합니다. 「Permission_Matrix_RBAC」 §2는 OWNER·ADMIN의 관리 권한을 정의합니다. 역할·회수별 실행 주체와 독립 승인 조건, 관리자 간 변경 범위의 결정이 필요합니다. 활성 구성원 변경과 회계 권한 확대는 이 화면에서 지원하지 않습니다.
+로컬 v0.2.6 「사용자_페르소나_JTBD_권한」 §8과 「Identity_Auth_Session_물리설계」 §4–6은 사용자 계정과 회사 멤버십의 수명주기를 분리하고 요청 시 권한을 재검증하도록 규정합니다. 「Permission_Matrix_RBAC」 §2는 OWNER·ADMIN의 관리 권한을 정의합니다. 승인된 범위에서 OWNER·ADMIN은 일반 구성원의 회사 접근을 회수하거나 추가 권한이 생기지 않는 역할 변경을 즉시 실행할 수 있습니다. 자기 변경, 관리자 대상 변경과 OWNER·ADMIN으로의 승격은 차단합니다. 이 경계가 관리자 제거도 방지합니다.
+
+추가 권한이 생기는 변경은 다른 OWNER·ADMIN의 독립 승인 대상입니다. 요청에는 대상 역할, 기대 버전과 현재·새 권한의 digest를 고정합니다. 승인 시 요청자와 승인자의 관리 권한 및 대상의 상태·버전·권한 digest를 다시 검사합니다. 대상이나 요청자가 자신의 변경을 승인할 수 없습니다. 승인과 역할 적용은 한 트랜잭션에 있습니다. 소유권 이전과 회수된 멤버십 복구는 별도 정책 범위입니다.
+
+역할 변경과 회수 요청은 사유와 UUID Idempotency-Key를 요구합니다. 승인에도 사유와 별도 키를 사용합니다. 같은 작업과 키의 재요청은 이전 결과를 반환합니다. 같은 키에 다른 입력이나 오래된 기대 버전은 409입니다. 회사 행 잠금으로 같은 회사의 회계 접근 검사와 변경을 직렬화합니다. 역할과 상태는 이후 요청에서 다시 읽으므로 회수 후 기존 토큰으로 해당 회사의 전표를 조회할 수 없습니다. 사용자 로그인과 다른 회사의 멤버십은 유지됩니다.
+
+`038_company_membership_changes`는 신청·승인·변경·회수 이벤트를 추가 전용 관계형 테이블에 기록합니다. 관리 화면에서 작업자, 대상, 적용 전후 역할과 사유를 확인할 수 있습니다. 과거 전표·회계 승인·파일 또는 사용자 기록은 유지됩니다. 검증용 동시 실행 테스트는 전용 빈 PostgreSQL DB `accounting_membership_race_test`에서 `pytest --require-postgres tests/integration/membership_concurrency_drill.py`로 실행합니다.
 
 ## 후속 범위
 
-Accounting Master: counterparty/payment term/accounting settings/COA/templates/accounting period/journal sequences. 구현하지 않았습니다. 인증 이메일 검증·비밀번호 복구, 초대 이메일 발송, 기존 Tenant 관리 UI, 역할 관리 workflow 및 운영 key rotation/edge rate limit은 별도 범위입니다. 전체 Governance/Audit, idempotency persistence, Approval, Accounting/Tax 업무와 Agent/LLM도 포함하지 않습니다.
+Accounting Master: counterparty/payment term/accounting settings/COA/templates/accounting period/journal sequences. 구현하지 않았습니다. 인증 이메일 검증·비밀번호 복구, 초대 이메일 발송, 기존 Tenant 관리 UI, 소유권 이전과 멤버십 복구 및 운영 key rotation/edge rate limit은 별도 범위입니다. 전체 Governance/Audit, idempotency persistence, Approval, Accounting/Tax 업무와 Agent/LLM도 포함하지 않습니다.
