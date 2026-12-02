@@ -60,3 +60,9 @@ Windows PowerShell, Python 3.14.2, Node 24, PostgreSQL 17-alpine, Redis 7-alpine
 남은 warning 1건은 기존 FastAPI/Starlette TestClient의 httpx 전환 deprecation입니다. 테스트 실패나 운영 API warning은 아니며 의존성 정비 범위에서 httpx2 호환을 검토해야 합니다. 이번 작업에서 잠금 파일을 임의로 광범위 업그레이드하지 않았습니다.
 
 운영 인증 이메일 검증/비밀번호 복구/초대 이메일 전달/서명 키 rotation과 edge rate limit은 별도 운영 또는 후속 범위입니다. Web Locks 미지원 환경의 여러 탭 동시 refresh는 보수적으로 가족이 폐기되어 재로그인이 필요할 수 있습니다. 다음 업무 범위는 Accounting Master이며 선행 구현하지 않았습니다.
+
+## 팀 접근 관리 추가 검증
+
+[PR #138](https://github.com/chaehun0i/ai-accounting-office/pull/138)의 추가 검증은 위 초기 기록과 별도로 관리합니다. PostgreSQL 집중 테스트 7건을 통과했습니다. 구성원·초대 API 및 마이그레이션 5건, 전용 DB에서 두 관리자의 동시 변경 1건, 기존 전표 독립 승인·기표 회귀 1건을 포함합니다. 회수 후 기존 토큰의 해당 회사 전표 조회 차단, 자기 승인·타 회사 차단, 요청 재시도·버전 충돌 및 감사 행 수정 금지를 확인했습니다. Ruff·포맷·mypy, 프런트엔드 타입 검사 및 변경 파일 ESLint도 통과했습니다. 이 후속 검증에서 브라우저 E2E는 실행하지 않았습니다.
+
+마이그레이션 `038_company_membership_changes`의 업그레이드·다운그레이드와 ORM 메타데이터 일치 검사를 통과했습니다. [API와 권한 경계](../platform/identity-company.md#팀-접근-검토)를 참고하세요.

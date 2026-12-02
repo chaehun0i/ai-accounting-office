@@ -12,7 +12,7 @@ MCP는 회계 Agent 자체가 아니라 동일한 허용 Tool Registry를 외부
 
 회계·재무 계약: [회계 마스터](accounting/accounting-master.md), [관리차원](accounting/accounting-dimensions.md), [거래·전표·원장](accounting/transaction-journal-ledger.md), [채권·채무](accounting/finance-subledger.md), [업무문서](accounting/business-documents.md), [은행·카드 대사](accounting/bank-card-reconciliation.md).
 
-데이터와 기반: [인증·회사](platform/identity-company.md), [증빙·가져오기](onboarding/storage-evidence-intake.md), [확정 가져오기 거래 승격](onboarding/import-transaction-promotion.md), [온보딩](onboarding/onboarding-data-exchange.md), [DB 기반](platform/database-foundation.md), [환경 설정](environment.md), [약어](abbreviations.md).
+데이터와 기반: [인증·회사](platform/identity-company.md), [팀 접근 관리](platform/identity-company.md#팀-접근-검토), [증빙·가져오기](onboarding/storage-evidence-intake.md), [확정 가져오기 거래 승격](onboarding/import-transaction-promotion.md), [온보딩](onboarding/onboarding-data-exchange.md), [DB 기반](platform/database-foundation.md), [환경 설정](environment.md), [약어](abbreviations.md).
 
 `*-verification.md`, `verification*.md`, 초기 시연·구현 초안 문서는 재현 가능한 **당시 검증 이력**입니다. 해당 파일의 과거 head·기능 제외 문구는 지금 main의 기능 부재를 뜻하지 않습니다. 이력을 덮어써 성공 수치나 기준선을 소급 변경하지 않습니다.
 

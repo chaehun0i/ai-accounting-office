@@ -368,3 +368,194 @@ def test_invitation_cannot_restore_revoked_membership(api_client: TestClient, au
     assert invitation.status_code == 201
     token = invitation.json()["invite_token"]
     assert api_client.post(f"/invitations/{token}/accept", headers=member).status_code == 403
+
+
+def test_team_workspace_shows_company_members_and_cancels_pending_invite(
+    api_client: TestClient, auth_service
+) -> None:
+    client = api_client
+    owner = register(client, "team-owner@example.com")
+    company = client.post("/companies", headers=owner, json=COMPANY).json()
+    base = f"/companies/{company['id']}"
+    foreign = register(client, "foreign@example.com")
+    own_company = client.post("/companies", headers=foreign, json=COMPANY).json()
+    assert own_company["id"] != company["id"]
+
+    invite = client.post(
+        f"{base}/invitations",
+        headers=owner,
+        json={"email": "team-member@example.com", "role_code": "VIEWER"},
+    )
+    assert invite.status_code == 201, invite.text
+    pending = invite.json()
+    members = client.get(f"{base}/members", headers=owner)
+    assert members.status_code == 200 and members.headers["cache-control"] == "no-store"
+    assert [member["email"] for member in members.json()] == ["team-owner@example.com"]
+    assert "company.members.manage" in members.json()[0]["permissions"]
+    invitation_list = client.get(f"{base}/invitations", headers=owner)
+    assert invitation_list.status_code == 200
+    assert invitation_list.json() == [
+        {name: value for name, value in pending.items() if name != "invite_token"}
+    ]
+    assert pending["invite_token"] not in invitation_list.text
+    for path in ("members", "invitations"):
+        assert client.get(f"{base}/{path}", headers=foreign).status_code == 404
+    assert client.delete(f"{base}/invitations/{pending['id']}", headers=foreign).status_code == 404
+
+    member = register(client, "team-member@example.com")
+    assert client.delete(f"{base}/invitations/{pending['id']}", headers=owner).status_code == 200
+    assert client.get(f"{base}/invitations", headers=owner).json() == []
+    assert (
+        client.post(f"/invitations/{pending['invite_token']}/accept", headers=member).status_code
+        == 409
+    )
+    replacement = client.post(
+        f"{base}/invitations",
+        headers=owner,
+        json={"email": "team-member@example.com", "role_code": "VIEWER"},
+    ).json()
+    accepted = client.post(f"/invitations/{replacement['invite_token']}/accept", headers=member)
+    assert accepted.status_code == 200, accepted.text
+    for path in ("members", "invitations"):
+        assert client.get(f"{base}/{path}", headers=member).status_code == 403
+    rows = client.get(f"{base}/members", headers=owner).json()
+    current = next(row for row in rows if row["role_code"] == "VIEWER")
+    assert "journal.read" in current["permissions"]
+    assert "journal.approve" not in current["permissions"]
+    company_headers = {**member, "X-Company-ID": company["id"]}
+    dates = {"date_from": "2025-01-01", "date_to": "2025-01-31"}
+    assert client.get("/journals", headers=company_headers, params=dates).status_code == 200
+    _, connection = auth_service
+    connection.execute(
+        update(MembershipModel)
+        .where(MembershipModel.id == UUID(current["id"]))
+        .values(status="REVOKED", revoked_at=datetime.now(UTC))
+    )
+    assert client.get(f"{base}/members", headers=member).status_code == 404
+    assert client.get("/journals", headers=company_headers, params=dates).status_code == 404
+    rows = client.get(f"{base}/members", headers=owner).json()
+    revoked = next(row for row in rows if row["id"] == current["id"])
+    assert revoked["status"] == "REVOKED" and revoked["permissions"] == []
+
+
+def test_membership_commands_require_independent_expansion_and_recheck_active_tokens(
+    api_client: TestClient, auth_service
+) -> None:
+    client = api_client
+    owner = register(client, "lifecycle-owner@example.com")
+    company = client.post("/companies", headers=owner, json=COMPANY).json()
+    base = f"/companies/{company['id']}"
+
+    def join(email: str, role: str) -> dict[str, str]:
+        invite = client.post(
+            f"{base}/invitations", headers=owner, json={"email": email, "role_code": role}
+        )
+        assert invite.status_code == 201, invite.text
+        headers = register(client, email)
+        accepted = client.post(
+            f"/invitations/{invite.json()['invite_token']}/accept", headers=headers
+        )
+        assert accepted.status_code == 200, accepted.text
+        return headers
+
+    admin = join("lifecycle-admin@example.com", "ADMIN")
+    member = join("lifecycle-member@example.com", "VIEWER")
+    other = register(client, "lifecycle-foreign@example.com")
+    other_company = client.post("/companies", headers=other, json=COMPANY).json()
+    assert other_company["id"] != company["id"]
+    rows = client.get(f"{base}/members", headers=owner).json()
+    user_id = next(row["user_id"] for row in rows if row["role_code"] == "VIEWER")
+    owner_id = next(row["user_id"] for row in rows if row["role_code"] == "OWNER")
+    admin_id = next(row["user_id"] for row in rows if row["role_code"] == "ADMIN")
+    path = f"{base}/members/{user_id}"
+
+    def headers(actor: dict[str, str]) -> dict[str, str]:
+        return {**actor, "Idempotency-Key": str(uuid4())}
+
+    payload = {"expected_version": 1, "role_code": "REVIEWER", "reason": "검토 담당"}
+    assert client.patch(path, headers=headers(other), json=payload).status_code == 404
+    assert client.patch(path, headers=headers(member), json=payload).status_code == 403
+    for actor, target in ((admin, owner_id), (admin, admin_id), (owner, admin_id)):
+        assert (
+            client.patch(
+                f"{base}/members/{target}",
+                headers=headers(actor),
+                json={**payload, "role_code": None},
+            ).status_code
+            == 403
+        )
+    assert (
+        client.patch(
+            path, headers=headers(owner), json={**payload, "role_code": "ADMIN"}
+        ).status_code
+        == 403
+    )
+
+    replay = headers(owner)
+    requested = client.patch(path, headers=replay, json=payload)
+    assert requested.status_code == 200, requested.text
+    pending = requested.json()
+    assert pending["action"] == "REQUESTED"
+    assert client.patch(path, headers=replay, json=payload).json() == pending
+    assert (
+        client.patch(path, headers=replay, json={**payload, "reason": "다른 요청"}).status_code
+        == 409
+    )
+    assert client.get(base, headers=member).json()["role_code"] == "VIEWER"
+    approval = f"{base}/membership-changes/{pending['id']}/approve"
+    decision = {"reason": "독립 검토"}
+    assert client.post(approval, headers=headers(owner), json=decision).status_code == 403
+    assert client.post(approval, headers=headers(other), json=decision).status_code == 404
+    approver_headers = headers(admin)
+    applied = client.post(approval, headers=approver_headers, json=decision)
+    assert applied.status_code == 200, applied.text
+    assert applied.json()["action"] == "APPROVED"
+    assert client.post(approval, headers=approver_headers, json=decision).json() == applied.json()
+    assert client.get(base, headers=member).json()["role_code"] == "REVIEWER"
+
+    downgrade = client.patch(
+        path, headers=headers(admin), json={**payload, "expected_version": 2, "role_code": "VIEWER"}
+    )
+    assert downgrade.status_code == 200 and downgrade.json()["action"] == "CHANGED", downgrade.text
+    assert client.get(base, headers=member).json()["role_code"] == "VIEWER"
+    stale = client.patch(
+        path, headers=headers(owner), json={**payload, "expected_version": 2, "role_code": None}
+    )
+    assert stale.status_code == 409 and stale.json()["code"] == "VERSION_CONFLICT"
+
+    provision = client.patch(path, headers=headers(owner), json={**payload, "expected_version": 3})
+    assert provision.status_code == 200 and provision.json()["action"] == "REQUESTED"
+    company_headers = {**member, "X-Company-ID": company["id"]}
+    dates = {"date_from": "2025-01-01", "date_to": "2025-01-31"}
+    assert client.get("/journals", headers=company_headers, params=dates).status_code == 200
+    revoke = client.patch(
+        path, headers=headers(admin), json={**payload, "expected_version": 3, "role_code": None}
+    )
+    assert revoke.status_code == 200 and revoke.json()["action"] == "REVOKED", revoke.text
+    assert client.get("/journals", headers=company_headers, params=dates).status_code == 404
+    assert client.get("/auth/me", headers=member).status_code == 200
+    assert (
+        client.post(
+            f"{base}/membership-changes/{provision.json()['id']}/approve",
+            headers=headers(admin),
+            json=decision,
+        ).status_code
+        == 409
+    )
+    history = client.get(f"{base}/membership-changes", headers=owner)
+    assert history.status_code == 200
+    assert sorted(row["action"] for row in history.json()) == [
+        "APPROVED",
+        "CHANGED",
+        "REQUESTED",
+        "REQUESTED",
+        "REVOKED",
+    ]
+    assert client.get(f"{base}/membership-changes", headers=other).status_code == 404
+    from sqlalchemy.exc import IntegrityError
+
+    from app.companies.infrastructure.models import MembershipChangeModel
+
+    _, connection = auth_service
+    with pytest.raises(IntegrityError), connection.begin_nested():
+        connection.execute(update(MembershipChangeModel).values(reason="감사 수정 시도"))

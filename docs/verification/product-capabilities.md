@@ -14,7 +14,7 @@
 | 세무 | Profile·VAT/원천세 준비 V1 | `tax/rules.py`의 Rule/Form 미검증 차단 유지. 검증된 규칙·효력일·승인·후속 Profile·사용자 화면 필요. 제출 가능으로 표시하지 않음 |
 | AR/AP 실무 예외 | 부분정산·대사 | 정산 취소·역분개 연계, 대손 및 후속 미배분금 적용 계약 보완. `finance/settlements/` |
 | Agent | Registry→Application 조회·초안·공동 검토·비교 검토·사람 확인 승인본 Export | 다른 변경성 Action, 상시 worker·취소·장애 복구 운영 필요. 기존 Tool 지원 범위와 구분 |
-| 계정·팀 | 인증·회사 격리·초대·RBAC | 계정 복구·이메일 검증·팀 권한 변경 lifecycle 필요. `identity/`, `companies/` |
+| 계정·팀 | 인증·회사 격리·초대·RBAC. [PR #138](https://github.com/chaehun0i/ai-accounting-office/pull/138)에서 일반 구성원 역할 변경·회수·권한 확대 독립 승인·감사 이력 검증 | 계정 복구·이메일 검증·관리자 자체 변경·소유권 이전·회수된 멤버십 복구는 별도 범위. [팀 접근 관리 계약](../platform/identity-company.md#팀-접근-검토) |
 | 배포 준비 | liveness; PR #126에서 DB/migration readiness | production Storage·보존·관측/alert·capacity·배포/롤백 훈련 필요 |
 | 복구·출시 | 합성 Pilot·로컬 DB 및 파일 개별 복원 | DB+파일 일관 백업·PITR·오프사이트·운영 RPO≤15분/RTO≤4시간·월간 훈련·최종 Release Gate 필요 |
 | 실제 고객 Pilot | 미실행 | 사용자가 실제 자료가 없음을 확인함. 허가된 원천·기준 장부·독립 Reviewer와 sign-off 필요 |

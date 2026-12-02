@@ -53,6 +53,8 @@ python scripts/bootstrap_local.py
 
 ## 설계 기준과 원칙
 
+회사 관리의 팀 접근 화면에서 일반 구성원의 역할을 바꾸거나 회사 접근을 회수할 수 있습니다. 권한 확대는 다른 관리자가 승인한 후 적용됩니다. [팀 접근 관리](docs/platform/identity-company.md#팀-접근-검토)
+
 업무 화면은 홈·회사 관리·회계 준비·파일 가져오기·거래·전표·총계정원장·시산표·회계 설정으로 나뉩니다. 로그인 후 왼쪽 업무 메뉴를 이용하세요. [페이지 구성과 참고 코드·검증](docs/guides/page-navigation.md)에 경로와 권한 안내가 있습니다.
 
 단일 기준선: [AI_Accounting_Office_v0.2.6_통합설계_정본](https://drive.google.com/drive/folders/14f9qJtr7eKzC12n8GpdHcNc3Ff2nyYpf).
@@ -206,7 +208,7 @@ python -m alembic current --check-heads
 python -m alembic check
 ```
 
-현재 head는 `017_accounting_agent_queries`입니다. 회사별 관리차원과 분개 분석축, 원장 관리항목 필터를 지원합니다. [관리차원 계약과 검증](docs/accounting/accounting-dimensions.md)을 참고하세요. `015_period_closing → 016_financial_statements → 017_accounting_agent_queries`가 기존 migration chain 뒤에 이어집니다. upgrade 후 위 권한 seed 명령을 실행하세요. `alembic_version`은 내부 migration 상태입니다. 배포된 이력을 보존하고 v0.2.6 정책에 따라 순방향 revision을 추가했습니다. 공식 checkpoint table은 별도 schema에서 최초 실행 때 설치합니다.
+배포 전 `alembic heads`와 `alembic current`로 코드와 DB revision을 확인하세요. PR #138 브랜치의 head는 `038_company_membership_changes`이며, `037_statement_set_approval` 다음에 회사 구성원 변경 감사 테이블을 추가합니다. 배포된 migration 이력은 보존합니다. 공식 Agent checkpoint table은 최초 실행 때 별도 schema에 설치합니다.
 
 통합 검사는 개발 DB와 분리된, 이름이 `_test`로 끝나는 PostgreSQL DB가 필요합니다. 예제 로컬 계정을 그대로 사용하는 경우 루트에서 한 번 생성합니다.
 

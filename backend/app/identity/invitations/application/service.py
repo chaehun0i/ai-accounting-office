@@ -27,6 +27,11 @@ class InvitationService:
     def __init__(self, factory: Callable[[], InvitationUnitOfWork]) -> None:
         self.factory = factory
 
+    def list_pending(self, principal: Principal, company_id: UUID) -> list[Invitation]:
+        with self.factory() as uow:
+            require_company(uow, principal, company_id, "company.members.manage")
+            return uow.invitations.list_for_company(company_id, uow.now())
+
     def create(
         self, principal: Principal, company_id: UUID, email: str, role_code: str
     ) -> InvitationResult:
