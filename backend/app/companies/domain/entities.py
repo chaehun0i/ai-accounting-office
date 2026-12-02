@@ -39,3 +39,20 @@ class CompanyAccess:
     company: Company
     role_code: str
     permissions: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class MembershipChange:
+    id: UUID
+    company_id: UUID
+    user_id: UUID
+    actor_id: UUID
+    action: str
+    before_role: str
+    after_role: str | None
+    expected_version: int
+    permission_digest: str
+    command_key: UUID
+    request_event_id: UUID | None
+    reason: str
+    created_at: datetime

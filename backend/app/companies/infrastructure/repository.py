@@ -5,9 +5,10 @@ from uuid import UUID, uuid4
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.companies.domain.entities import Company, CompanyAccess, Membership
+from app.companies.domain.entities import Company, CompanyAccess, Membership, MembershipChange
 from app.companies.infrastructure.models import (
     CompanyModel,
+    MembershipChangeModel,
     MembershipModel,
     PermissionModel,
     RolePermissionModel,
@@ -144,3 +145,85 @@ class CompanyRepository:
             )
         )
         self.session.flush()
+
+    def membership(self, company_id: UUID, user_id: UUID) -> Membership | None:
+        row = self.session.execute(
+            select(MembershipModel, UserModel.email, UserModel.status)
+            .join(UserModel, UserModel.id == MembershipModel.user_id)
+            .where(MembershipModel.company_id == company_id, MembershipModel.user_id == user_id)
+            .with_for_update(of=MembershipModel)
+        ).one_or_none()
+        if row is None:
+            return None
+        member, email, user_status = row
+        permissions = (
+            self.permissions_for_role(member.role_code)
+            if member.status == "ACTIVE" and user_status == "ACTIVE"
+            else ()
+        )
+        return Membership(
+            member.id,
+            member.user_id,
+            email,
+            member.role_code,
+            member.status,
+            member.joined_at,
+            member.revoked_at,
+            member.version,
+            user_status,
+            permissions,
+        )
+
+    def update_membership(self, company_id: UUID, membership: Membership) -> None:
+        self.session.execute(
+            update(MembershipModel)
+            .where(MembershipModel.company_id == company_id, MembershipModel.id == membership.id)
+            .values(
+                role_code=membership.role_code,
+                status=membership.status,
+                version=membership.version,
+                revoked_at=membership.revoked_at,
+            )
+        )
+
+    def add_change(self, change: MembershipChange) -> None:
+        self.session.add(MembershipChangeModel(**asdict(change)))
+        self.session.flush()
+
+    @staticmethod
+    def _change(row: MembershipChangeModel) -> MembershipChange:
+        return MembershipChange(
+            **{field: getattr(row, field) for field in MembershipChange.__dataclass_fields__}
+        )
+
+    def changes(self, company_id: UUID) -> list[MembershipChange]:
+        return [
+            self._change(row)
+            for row in self.session.scalars(
+                select(MembershipChangeModel)
+                .where(MembershipChangeModel.company_id == company_id)
+                .order_by(MembershipChangeModel.created_at.desc(), MembershipChangeModel.id)
+            )
+        ]
+
+    def get_change(
+        self,
+        company_id: UUID,
+        *,
+        event_id: UUID | None = None,
+        request_event_id: UUID | None = None,
+        actor_id: UUID | None = None,
+        command_key: UUID | None = None,
+    ) -> MembershipChange | None:
+        query = select(MembershipChangeModel).where(MembershipChangeModel.company_id == company_id)
+        if event_id is not None:
+            query = query.where(MembershipChangeModel.id == event_id)
+        elif request_event_id is not None:
+            query = query.where(MembershipChangeModel.request_event_id == request_event_id)
+        else:
+            query = query.where(
+                MembershipChangeModel.actor_id == actor_id,
+                MembershipChangeModel.command_key == command_key,
+            )
+        row = self.session.scalar(query)
+        return self._change(row) if row is not None else None

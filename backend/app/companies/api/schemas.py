@@ -69,3 +69,29 @@ class MembershipRead(BaseModel):
     version: int
     user_status: str
     permissions: tuple[str, ...]
+
+
+class MembershipUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    expected_version: int = Field(ge=1, strict=True)
+    role_code: str | None
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class MembershipApproval(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class MembershipChangeRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    user_id: UUID
+    actor_id: UUID
+    action: Literal["REQUESTED", "CHANGED", "REVOKED", "APPROVED"]
+    before_role: str
+    after_role: str | None
+    expected_version: int
+    request_event_id: UUID | None
+    reason: str
+    created_at: datetime

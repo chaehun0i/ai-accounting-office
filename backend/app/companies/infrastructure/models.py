@@ -146,3 +146,48 @@ class InvitationModel(Base):
     )
     accepted_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MembershipChangeModel(Base):
+    __tablename__ = "company_membership_changes"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    company_id: Mapped[UUID]
+    user_id: Mapped[UUID]
+    actor_id: Mapped[UUID]
+    action: Mapped[str] = mapped_column(String(16))
+    before_role: Mapped[str] = mapped_column(ForeignKey("roles.code", ondelete="RESTRICT"))
+    after_role: Mapped[str | None] = mapped_column(ForeignKey("roles.code", ondelete="RESTRICT"))
+    expected_version: Mapped[int]
+    permission_digest: Mapped[str] = mapped_column(String(64))
+    command_key: Mapped[UUID]
+    request_event_id: Mapped[UUID | None]
+    reason: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime]
+    __table_args__ = (
+        UniqueConstraint("company_id", "id"),
+        UniqueConstraint("company_id", "actor_id", "command_key"),
+        UniqueConstraint("request_event_id"),
+        ForeignKeyConstraint(
+            ["company_id", "user_id"],
+            ["company_memberships.company_id", "company_memberships.user_id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "actor_id"],
+            ["company_memberships.company_id", "company_memberships.user_id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "request_event_id"],
+            ["company_membership_changes.company_id", "company_membership_changes.id"],
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "action IN ('REQUESTED','CHANGED','REVOKED','APPROVED') "
+            "AND (action = 'APPROVED') = (request_event_id IS NOT NULL) "
+            "AND (action = 'REVOKED') = (after_role IS NULL)",
+            name="action",
+        ),
+        CheckConstraint("expected_version >= 1 AND actor_id <> user_id", name="target"),
+        Index("ix_company_membership_changes_company_created", "company_id", "created_at", "id"),
+    )
