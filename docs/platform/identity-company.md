@@ -109,4 +109,4 @@ Create/Update/Read/Result 모델은 분리하고 변경 입력은 extra=forbid�
 
 ## 후속 범위
 
-Accounting Master: counterparty/payment term/accounting settings/COA/templates/accounting period/journal sequences. 구현하지 않았습니다. 인증 이메일 검증·비밀번호 복구, 초대 이메일 발송, 기존 Tenant 관리 UI, 소유권 이전과 멤버십 복구 및 운영 key rotation/edge rate limit은 별도 범위입니다. 전체 Governance/Audit, idempotency persistence, Approval, Accounting/Tax 업무와 Agent/LLM도 포함하지 않습니다.
+인증 이메일 검증·비밀번호 복구, 초대 이메일 발송, 기존 Tenant 관리 UI, OWNER·ADMIN 자체의 변경, 소유권 이전과 회수된 멤버십 복구, 운영 key rotation·edge rate limit은 별도 범위입니다.
