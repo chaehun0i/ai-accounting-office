@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
-from app.companies.api.schemas import CompanyCreate, CompanyRead, CompanyUpdate
+from app.companies.api.schemas import CompanyCreate, CompanyRead, CompanyUpdate, MembershipRead
 from app.composition import Services
 from app.identity.auth.api.dependencies import csrf, principal, services
 from app.identity.users.domain.entities import Principal
@@ -35,3 +35,11 @@ def update_company(
     return CompanyRead.from_access(
         container.companies.update(actor, company_id, **payload.model_dump())
     )
+
+
+@router.get("/{company_id}/members", response_model=list[MembershipRead])
+def list_members(company_id: UUID, actor: Actor, container: Container) -> list[MembershipRead]:
+    return [
+        MembershipRead.model_validate(row)
+        for row in container.companies.list_members(actor, company_id)
+    ]

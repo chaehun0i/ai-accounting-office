@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.companies.domain.entities import Company, CompanyAccess
+from app.companies.domain.entities import Company, CompanyAccess, Membership
 from app.identity.auth.application.contracts import IdentityUnitOfWork
 
 
@@ -14,6 +14,7 @@ class Companies(Protocol):
     def create_tenant(self, tenant_id: UUID, name: str) -> None: ...
     def add(self, company: Company) -> None: ...
     def update(self, company: Company, expected_version: int) -> bool: ...
+    def list_members(self, company_id: UUID) -> list[Membership]: ...
     def membership_status(self, company_id: UUID, user_id: UUID) -> str | None: ...
     def add_member(
         self, company_id: UUID, user_id: UUID, role_code: str, now: datetime

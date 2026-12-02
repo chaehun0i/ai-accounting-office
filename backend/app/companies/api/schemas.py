@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -55,3 +55,17 @@ class CompanyRead(BaseModel):
             role_code=access.role_code,
             permissions=access.permissions,
         )
+
+
+class MembershipRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    user_id: UUID
+    email: str
+    role_code: str
+    status: Literal["ACTIVE", "REVOKED"]
+    joined_at: datetime
+    revoked_at: datetime | None
+    version: int
+    user_status: str
+    permissions: tuple[str, ...]

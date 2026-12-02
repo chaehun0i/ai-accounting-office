@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.companies.domain.entities import Company, CompanyAccess
+from app.companies.domain.entities import Company, CompanyAccess, Membership
 from app.companies.infrastructure.models import (
     CompanyModel,
     MembershipModel,
@@ -13,28 +13,27 @@ from app.companies.infrastructure.models import (
     RolePermissionModel,
     TenantModel,
 )
+from app.identity.users.infrastructure.models import UserModel
 
 
 class CompanyRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def _access(self, company: CompanyModel, member: MembershipModel) -> CompanyAccess:
-        # OWNER has every company capability, including permissions introduced after
-        # the membership was created. The company-scoped membership query above
-        # remains the boundary: ownership never grants access to another company.
-        if member.role_code == "OWNER":
-            permissions = tuple(
-                self.session.scalars(select(PermissionModel.code).order_by(PermissionModel.code))
-            )
+    def permissions_for_role(self, role_code: str) -> tuple[str, ...]:
+        # The OWNER grant is scoped by the active company membership.
+        if role_code == "OWNER":
+            query = select(PermissionModel.code).order_by(PermissionModel.code)
         else:
-            permissions = tuple(
-                self.session.scalars(
-                    select(RolePermissionModel.permission_code)
-                    .where(RolePermissionModel.role_code == member.role_code)
-                    .order_by(RolePermissionModel.permission_code)
-                )
+            query = (
+                select(RolePermissionModel.permission_code)
+                .where(RolePermissionModel.role_code == role_code)
+                .order_by(RolePermissionModel.permission_code)
             )
+        return tuple(self.session.scalars(query))
+
+    def _access(self, company: CompanyModel, member: MembershipModel) -> CompanyAccess:
+        permissions = self.permissions_for_role(member.role_code)
         entity = Company(**{key: getattr(company, key) for key in Company.__dataclass_fields__})
         return CompanyAccess(entity, member.role_code, permissions)
 
@@ -94,6 +93,37 @@ class CompanyRepository:
             .returning(CompanyModel.id)
         )
         return result.scalar_one_or_none() is not None
+
+    def list_members(self, company_id: UUID) -> list[Membership]:
+        rows = self.session.execute(
+            select(MembershipModel, UserModel.email, UserModel.status)
+            .join(UserModel, UserModel.id == MembershipModel.user_id)
+            .where(MembershipModel.company_id == company_id)
+            .order_by(MembershipModel.joined_at, MembershipModel.id)
+        ).all()
+        active_roles = {
+            member.role_code
+            for member, _, user_status in rows
+            if member.status == "ACTIVE" and user_status == "ACTIVE"
+        }
+        grants = {role: self.permissions_for_role(role) for role in active_roles}
+        return [
+            Membership(
+                member.id,
+                member.user_id,
+                email,
+                member.role_code,
+                member.status,
+                member.joined_at,
+                member.revoked_at,
+                member.version,
+                user_status,
+                grants[member.role_code]
+                if member.status == "ACTIVE" and user_status == "ACTIVE"
+                else (),
+            )
+            for member, email, user_status in rows
+        ]
 
     def membership_status(self, company_id: UUID, user_id: UUID) -> str | None:
         return self.session.scalar(

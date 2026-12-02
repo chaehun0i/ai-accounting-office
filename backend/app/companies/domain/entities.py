@@ -21,6 +21,20 @@ class Company:
 
 
 @dataclass(frozen=True)
+class Membership:
+    id: UUID
+    user_id: UUID
+    email: str
+    role_code: str
+    status: str
+    joined_at: datetime
+    revoked_at: datetime | None
+    version: int
+    user_status: str
+    permissions: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class CompanyAccess:
     company: Company
     role_code: str

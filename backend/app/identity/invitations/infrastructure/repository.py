@@ -21,6 +21,18 @@ class InvitationRepository:
             else Invitation(**{key: getattr(row, key) for key in Invitation.__dataclass_fields__})
         )
 
+    def list_for_company(self, company_id: UUID, now: datetime) -> list[Invitation]:
+        rows = self.session.scalars(
+            select(InvitationModel)
+            .where(
+                InvitationModel.company_id == company_id,
+                InvitationModel.status == "PENDING",
+                InvitationModel.expires_at > now,
+            )
+            .order_by(InvitationModel.created_at, InvitationModel.id)
+        )
+        return [invitation for row in rows if (invitation := self._entity(row)) is not None]
+
     def pending(self, company_id: UUID, email: str, now: datetime) -> bool:
         self.session.execute(
             update(InvitationModel)

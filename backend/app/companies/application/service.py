@@ -4,7 +4,7 @@ from datetime import date
 from uuid import UUID, uuid4
 
 from app.companies.application.contracts import CompanyUnitOfWork
-from app.companies.domain.entities import Company, CompanyAccess
+from app.companies.domain.entities import Company, CompanyAccess, Membership
 from app.contracts.access_errors import (
     AuthenticationRequired,
     AuthorizationDenied,
@@ -47,6 +47,11 @@ class CompanyService:
     ) -> None:
         self.factory = factory
         self.prepare_accounts = prepare_accounts
+
+    def list_members(self, principal: Principal, company_id: UUID) -> list[Membership]:
+        with self.factory() as uow:
+            require_company(uow, principal, company_id, "company.members.manage")
+            return uow.companies.list_members(company_id)
 
     def list(self, principal: Principal) -> list[CompanyAccess]:
         with self.factory() as uow:
