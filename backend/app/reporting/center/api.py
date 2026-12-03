@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
 
@@ -125,10 +125,17 @@ def catalog(actor: Actor, company_id: CompanyScope, service: Service) -> list[Re
     "/generations", status_code=201, response_model=ReportRunRead, dependencies=[Depends(csrf)]
 )
 def request(
-    payload: ReportRequest, actor: Actor, company_id: CompanyScope, service: Service, key: Key
+    payload: ReportRequest,
+    actor: Actor,
+    company_id: CompanyScope,
+    service: Service,
+    key: Key,
+    context: Request,
 ) -> ReportRunRead:
     run = service.request(actor, company_id, key=key, **payload.model_dump())
-    return ReportRunRead.model_validate(asdict(service.generate(actor, company_id, run.id)))
+    result = service.generate(actor, company_id, run.id)
+    context.state.operations_command_failed = result.status == "FAILED"
+    return ReportRunRead.model_validate(asdict(result))
 
 
 @router.get("/generations", response_model=list[ReportRunRead])
@@ -149,9 +156,11 @@ def detail(run_id: UUID, actor: Actor, company_id: CompanyScope, service: Servic
     dependencies=[Depends(csrf)],
 )
 def execute(
-    run_id: UUID, actor: Actor, company_id: CompanyScope, service: Service
+    run_id: UUID, actor: Actor, company_id: CompanyScope, service: Service, context: Request
 ) -> ReportRunRead:
-    return ReportRunRead.model_validate(asdict(service.generate(actor, company_id, run_id)))
+    result = service.generate(actor, company_id, run_id)
+    context.state.operations_command_failed = result.status == "FAILED"
+    return ReportRunRead.model_validate(asdict(result))
 
 
 @router.post(

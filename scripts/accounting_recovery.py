@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -422,6 +423,7 @@ def main() -> None:
             command.add_argument("--bundle", type=Path, required=True)
             command.add_argument("--manifest-sha256", required=True)
     args = parser.parse_args()
+    ok = False
     try:
         if args.command == "backup":
             result = backup(args.container, args.database, args.storage, args.output)
@@ -438,6 +440,7 @@ def main() -> None:
             result = restore(
                 args.container, args.bundle, args.manifest_sha256, args.output
             )
+        ok = True
     except RecoveryError as exc:
         parser.exit(1, f"FAILED: {exc}\n")
     except (
@@ -454,6 +457,17 @@ def main() -> None:
             1,
             "FAILED: recovery interrupted or an I/O, database or tool operation failed\n",
         )
+    finally:
+        if operations_db := os.environ.get("OPERATIONS_DB"):
+            try:
+                from app.core.operations import observe_recovery
+            except ImportError:
+                print(
+                    "Operations adapter unavailable; install the backend package",
+                    file=sys.stderr,
+                )
+            else:
+                observe_recovery(operations_db, args.command, ok)
     print(json.dumps(result, indent=2))
 
 

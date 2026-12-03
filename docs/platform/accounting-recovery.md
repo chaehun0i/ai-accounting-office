@@ -43,3 +43,5 @@ python -m pytest --require-postgres -q -s tests/integration/recovery_drill.py::t
 별도의 새 테스트 DB로 TEST_POSTGRES_URL을 바꾼 다음 같은 파일의 test_snapshot_excludes_later_storage_registration을 실행한다. DB snapshot 이후 다른 연결에서 등록한 객체가 원천 DB에는 남고 백업과 복원에는 포함되지 않는지 검증한다.
 
 2026-12-01 로컬 PostgreSQL 17 훈련 2건 통과. 전체 경로에서 회사 2개, CLOSED 기간 3개, POSTED 전표 8건, 제표 세트 승인 1건, 증빙 1건, Report Artifact 10건과 파일 11개를 대조했다. 모의 복원 시작 시점의 snapshot age는 20.53초, 격리 복원과 CLI 검증은 8.26초였다. 각각 목표 15분과 4시간 이내인 로컬 참고값이며 운영 장애 기준 RPO/RTO와 서비스 인계 시간은 아직 측정하지 않았다.
+
+환경변수 OPERATIONS_DB를 공유하면 backup·verify·restore의 성공 및 실패가 [운영 장애 이력](incident-response.md)에 기록된다. 이벤트에는 백업 경로·해시·DB 주소를 저장하지 않는다.

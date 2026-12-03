@@ -9,6 +9,7 @@ services:
       AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:?Run python scripts/dev.py auth-key}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
       STORAGE_ROOT: /app/storage
+      OPERATIONS_DB: ${OPERATIONS_DB:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-fake}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
@@ -18,6 +19,7 @@ services:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
       - storage_data:/app/storage
+      - operations_data:/app/operations
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,5 +75,6 @@ services:
       start_period: 5s
 volumes:
   storage_data:
+  operations_data:
   postgres_data:
   redis_data:

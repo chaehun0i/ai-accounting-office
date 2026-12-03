@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     backend_port: int = Field(default=8000, ge=1, le=65535)
     frontend_origin: HttpUrl = HttpUrl("http://localhost:3000")
 
+    operations_db: str | None = None
     storage_root: str = "../.local/storage"
 
     llm_provider: Literal["fake", "gemini"] = "fake"
