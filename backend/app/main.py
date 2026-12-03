@@ -1,7 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from uuid import uuid4
+from pathlib import Path
+from time import monotonic
+from uuid import UUID, uuid4
 
+from anyio import to_thread
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -22,6 +25,7 @@ from app.core.config import Settings, load_settings
 from app.core.database.readiness import DatabaseReadiness, migration_heads
 from app.core.errors import internal_error_response, register_error_handlers
 from app.core.logging import configure_logging
+from app.core.operations import Operations, observe_request
 from app.finance.banking.api.router import router as banking_router
 from app.finance.invoices.api.router import router as document_router
 from app.finance.settlements.api.router import router as finance_router
@@ -43,8 +47,9 @@ from app.tax.api import router as tax_router
 
 
 class RequestIdMiddleware:
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, operations: Operations | None = None) -> None:
         self.app = app
+        self.operations = operations
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -53,18 +58,30 @@ class RequestIdMiddleware:
         request_id = str(uuid4())
         scope.setdefault("state", {})["request_id"] = request_id
 
+        correlation_id = request_id
+        for key, value in scope.get("headers", ()):
+            if key == b"x-correlation-id" and len(value) == 36:
+                try:
+                    correlation_id = str(UUID(value.decode("ascii")))
+                except ValueError:
+                    pass
+                break
+        started = monotonic()
+        status = 500
         response_started = False
 
         async def send_with_id(message: Message) -> None:
-            nonlocal response_started
+            nonlocal response_started, status
             if message["type"] == "http.response.start":
                 response_started = True
+                status = message["status"]
                 message["headers"] = [
                     (key, value)
                     for key, value in message.get("headers", [])
-                    if key.lower() not in {b"x-request-id", b"cache-control"}
+                    if key.lower() not in {b"x-request-id", b"x-correlation-id", b"cache-control"}
                 ]
                 message["headers"].append((b"x-request-id", request_id.encode()))
+                message["headers"].append((b"x-correlation-id", correlation_id.encode()))
                 message["headers"].append((b"cache-control", b"no-store"))
             await send(message)
 
@@ -73,9 +90,23 @@ class RequestIdMiddleware:
         except Exception:
             # ASGI 서버가 민감정보를 포함할 수 있는 예외 원문을 로그에 남기지 않도록 합니다.
             if response_started:
+                status = 500
                 raise RuntimeError("응답 전송이 중단되었습니다.") from None
             response = internal_error_response(Request(scope))
             await response(scope, receive, send_with_id)
+        finally:
+            if self.operations is not None:
+                route = getattr(scope.get("route"), "path", None) or "<unmatched>"
+                await to_thread.run_sync(
+                    observe_request,
+                    self.operations,
+                    route,
+                    status,
+                    int((monotonic() - started) * 1000),
+                    request_id,
+                    correlation_id,
+                    scope["state"].get("operations_command_failed") is True,
+                )
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -100,7 +131,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.refresh_seconds = settings.refresh_token_ttl_seconds
     app.state.environment = settings.app_environment
-    app.add_middleware(RequestIdMiddleware)
+    operations = Operations(Path(settings.operations_db)) if settings.operations_db else None
+    app.add_middleware(RequestIdMiddleware, operations=operations)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[str(settings.frontend_origin).rstrip("/")],
@@ -111,7 +143,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "X-CSRF-Protection",
             "X-Company-ID",
             "Idempotency-Key",
+            "X-Correlation-ID",
         ],
+        expose_headers=["X-Request-ID", "X-Correlation-ID"],
         allow_credentials=True,
     )
     app.include_router(onboarding_router)
