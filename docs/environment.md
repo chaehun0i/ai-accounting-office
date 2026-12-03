@@ -49,3 +49,5 @@ Alembic은 backend에서 실행하며 같은 환경변수 우선순위와 `.env`
 ## 원본 파일 저장 위치
 
 `STORAGE_ROOT`는 backend 실행 경로 기준 로컬 저장소 디렉터리이며 기본값은 `../.local/storage`입니다. 생성 시 디렉터리를 만들지 않고 실제 업로드 때만 생성합니다. 애플리케이션 운영 계정만 쓸 수 있는 위치를 지정하고 별도 백업·보존 정책을 적용하세요. 원본 파일은 DB 외부에 보관하며 key에 사용자 filename을 사용하지 않습니다. [.env.example](../.env.example)은 로컬 placeholder만 포함합니다.
+
+운영 관측을 켜려면 운영 계정이 보호하는 로컬 경로를 `OPERATIONS_DB`에 지정합니다. Compose 예시는 `/app/operations/operations.sqlite3`입니다. 상태 조회와 외부 readiness 점검은 [운영 관측과 장애 대응](platform/incident-response.md)을 참고하세요.

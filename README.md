@@ -24,6 +24,8 @@
 
 온보딩 기초잔액은 OPENING 전표로만 장부에 반영합니다. 다른 입력 항목만 수정한 재시도는 기존 전표를 재사용하고, 이미 고정한 기초잔액을 바꾸면 409로 거부합니다. [기초잔액 재시도 계약](docs/accounting/transaction-journal-ledger.md)을 참고하세요.
 
+운영 알림과 장애 복구 검증은 [운영 관측과 장애 대응](docs/platform/incident-response.md)을 참고하세요.
+
 현재 지원 범위와 검증 증거, 미완료 Release 조건은 [제품 검증과 릴리즈 준비도](docs/verification/release-readiness.md)를 확인하세요. 기능 존재와 실제 고객 Pilot·운영 승인은 구분합니다.
 
 ## 바로 실행하고 테스트하기

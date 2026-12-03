@@ -35,3 +35,5 @@ SCE의 계산 대사 이후 [독립 검토·승인·Export](accounting/equity-re
 다섯 제표의 정확한 원천 조합을 고정하는 [재무제표 전체 세트 승인](accounting/statement-set-approval.md)은 개별 제표 승인과 구분되며 승인본을 기존 Report Center에서 내보냅니다.
 
 SCE의 [배당 원천 선택·부분 지급 연결](accounting/dividend-source-workflow.md)은 검증된 전표와 CF 원천을 선택하고 중복·초과·stale 지급을 차단합니다. 물리적 손익마감 제한은 유지합니다.
+
+운영자는 [운영 관측과 장애 대응](platform/incident-response.md)에서 상태 관측, 알림 확인, 복구 및 정상화 검증 절차를 확인할 수 있습니다.
