@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authenticatedRequest } from "@/features/auth/session";
 import type { Company } from "@/features/companies/selection-state";
 import { ApiError } from "@/shared/api";
+import { periodLink, readJourney } from "@/features/reporting/journey";
 import { ClosingSubmission } from "./closing-submission";
 import { closingAskHref } from "@/features/ai-team/context";
 import {
@@ -14,7 +15,8 @@ import {
 
 const adjustmentTypes = Object.keys(adjustmentLabels);
 
-export function ClosingWorkspace({ company }: { company: Company }) {
+export function ClosingWorkspace({ company, query }: { company: Company; query: string }) {
+  const handoff = readJourney(new URLSearchParams(query), company.id);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [periodId, setPeriodId] = useState("");
   const [history, setHistory] = useState<ClosingRun[]>([]);
@@ -52,11 +54,11 @@ export function ClosingWorkspace({ company }: { company: Company }) {
       if (!active) return;
       setPeriods(loaded);
       setAccounts(available.filter(value => value.posting_allowed && value.status === "ACTIVE"));
-      setPeriodId(previous => loaded.some(value => value.id === previous) ? previous : loaded[0]?.id ?? "");
+      setPeriodId(previous => loaded.some(value => value.id === previous) ? previous : handoff.invalid ? "" : handoff.period ? loaded.find(value => value.id === handoff.period)?.id ?? "" : loaded[0]?.id ?? "");
     }).catch(reason => { if (active) setError(message(reason)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [company.id, company.permissions, revision]);
+  }, [company.id, company.permissions, revision, handoff.period, handoff.invalid]);
 
   useEffect(() => {
     let active = true;
@@ -137,12 +139,13 @@ export function ClosingWorkspace({ company }: { company: Company }) {
     <section className="panel">
       <h2>회계기간 선택</h2>
       <p>장부와 대사 자료를 검사한 뒤 별도 검토자의 승인으로 마감합니다. 마감은 전표 기표를 대신하지 않습니다.</p>
+      {(handoff.invalid || (handoff.period && !periodId)) && <p role="alert">인계받은 회사·기간을 찾을 수 없습니다. 현재 회사의 회계기간을 선택하세요.</p>}
       <label>회계기간 <select aria-label="결산 회계기간" value={periodId} onChange={event => { setPeriodId(event.target.value); setRunId(""); setRun(null); }}>
-        {periods.map(value => <option key={value.id} value={value.id}>{value.start_date} ~ {value.end_date} · {value.status}</option>)}
+        <option value="">회계기간 선택</option>{periods.map(value => <option key={value.id} value={value.id}>{value.start_date} ~ {value.end_date} · {value.status}</option>)}
       </select></label>
       {periods.length === 0 && <p>회계기간이 없습니다. 회계 설정을 먼저 완료해 주세요.</p>}
       {selected && <p aria-live="polite">현재 상태 <strong>{selected.status}</strong> · 마감 버전 {selected.close_version}</p>}
-      {selected && <p><Link href={closingAskHref(selected.id)}>AI에게 묻기</Link></p>}
+      {selected && <p><Link href={closingAskHref(selected.id)}>AI에게 묻기</Link>{selected.status === "CLOSED" && <> · <Link href={periodLink("/financial-statements", company.id, selected.id)}>이 마감 기간의 재무제표 열기</Link></>}</p>}
       {selected?.status === "OPEN" && canStart && <button disabled={busy} onClick={() => void runCommand(async () => {
         const created = await command<ClosingRun>("/closing-runs", { accounting_period_id: selected.id });
         setRunId(created.id); return "마감을 시작했습니다. 차단 항목을 검토해 주세요.";
