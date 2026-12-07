@@ -218,9 +218,23 @@ def exercise(client, owner, writer, reviewer, period, equity, note, connection, 
         "NOTES",
     }
     assert detail.json()["narratives"]
+    pinned = {
+        "approved_snapshot_id": bundle["id"],
+        "expected_version": approved.json()["version"],
+        "expected_review_digest": bundle["snapshot_digest"],
+    }
+    for wrong in (
+        {"approved_snapshot_id": str(uuid4())},
+        {"expected_version": pinned["expected_version"] + 1},
+        {"expected_review_digest": "0" * 64},
+    ):
+        rejected = request(client, writer, "/reports/generations", {**report, **pinned, **wrong})
+        assert rejected.status_code == 409, rejected.text
     run_id = None
     for format in ("CSV", "XLSX", "PDF"):
-        report_run = request(client, writer, "/reports/generations", {**report, "format": format})
+        report_run = request(
+            client, writer, "/reports/generations", {**report, **pinned, "format": format}
+        )
         assert report_run.status_code == 201 and report_run.json()["status"] == "COMPLETED", (
             report_run.text
         )
