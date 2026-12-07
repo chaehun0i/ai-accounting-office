@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { authenticatedRequest } from "@/features/auth/session";
 import type { Company } from "@/features/companies/selection-state";
+import { RequestScope } from "./request-scope";
+import { periodLink, readJourney } from "./journey";
 import { ApiError } from "@/shared/api";
 import {
   matchesClosedPeriod,
@@ -32,7 +34,9 @@ const errorLabels: Record<string, string> = {
 };
 const failure = (error: unknown) => error instanceof ApiError ? error.message : "보고서 요청을 처리하지 못했습니다.";
 
-export function ReportCenter({ company }: { company: Company }) {
+export function ReportCenter({ company, query }: { company: Company; query: string }) {
+  const handoff = readJourney(new URLSearchParams(query), company.id);
+  const pinned = handoff.target !== null;
   const [catalog, setCatalog] = useState<ReportDefinition[]>([]);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [history, setHistory] = useState<ReportRun[]>([]);
@@ -57,6 +61,10 @@ export function ReportCenter({ company }: { company: Company }) {
   const definition = catalog.find(row => row.code === reportCode);
   const selectedPeriod = periods.find(row => row.id === periodId);
   const periodMatches = matchesClosedPeriod(selectedPeriod, resolved);
+  const handoffBlocked = handoff.invalid || (pinned && !definition) || (!!handoff.period && !selectedPeriod);
+  const downloads = useRef(new RequestScope());
+  useEffect(() => { const scope = downloads.current; return () => scope.invalidate(); }, [company.id, query]);
+  const statementHref = selectedPeriod ? periodLink("/financial-statements", company.id, selectedPeriod.id) : "/financial-statements";
   const canDownload = company.permissions.includes("report.download_history");
 
   async function refreshHistory() {
@@ -77,8 +85,8 @@ export function ReportCenter({ company }: { company: Company }) {
       if (!active) return;
       const closed = available.filter(row => row.status === "CLOSED");
       setCatalog(reports); setPeriods(closed); setHistory(runs);
-      setReportCode(reports[0]?.code ?? "");
-      const current = closed.at(-1);
+      setReportCode(pinned ? reports.find(report => report.code === "FINANCIAL_STATEMENT_SET")?.code ?? "" : reports[0]?.code ?? "");
+      const current = handoff.invalid ? undefined : handoff.period ? closed.find(row => row.id === handoff.period) : closed.at(-1);
       const previous = closed.filter(row => row.end_date < (current?.end_date ?? "")).at(-1);
       setPeriodId(current?.id ?? "");
       setComparisonPeriodId(previous?.id ?? "");
@@ -88,7 +96,7 @@ export function ReportCenter({ company }: { company: Company }) {
     }).catch(reason => { if (active) setError(failure(reason)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [company.id, company.permissions]);
+  }, [company.id, company.permissions, handoff.period, handoff.invalid, pinned]);
 
   useEffect(() => {
     let active = true;
@@ -122,8 +130,9 @@ export function ReportCenter({ company }: { company: Company }) {
   }
 
   async function generate() {
-    if (!definition || !selectedPeriod || !resolved || !periodMatches) return;
+    if (!definition || !selectedPeriod || !resolved || !periodMatches || handoffBlocked) return;
     const payload = {
+      ...handoff.target,
       report_code: definition.code, format, period_id: selectedPeriod.id, period_preset: preset,
       ...(definition.code === "COMPARATIVE_FINANCIAL_STATEMENTS" ? { comparison_period_id: comparisonPeriodId } : {}),
       ...(preset === "CUSTOM" ? definition.period_mode === "AS_OF"
@@ -159,10 +168,13 @@ export function ReportCenter({ company }: { company: Company }) {
   }
 
   async function download(run: ReportRun) {
+    const current = downloads.current.start("download");
     setBusy(true); setError("");
     try {
       const artifact = await authenticatedRequest<ReportArtifact>(`/reports/generations/${run.id}/artifact`, { headers: scope });
+      if (!current()) return;
       const blob = await authenticatedRequest<Blob>(`/reports/generations/${run.id}/download`, { headers: scope }, response => response.blob());
+      if (!current()) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a"); link.href = url; link.download = artifact.file_name;
       document.body.appendChild(link); link.click(); link.remove();
@@ -175,31 +187,34 @@ export function ReportCenter({ company }: { company: Company }) {
   return <div className="workspace-stack report-center">
     <section className="panel">
       <h2>보고서 생성</h2>
+      {pinned && <p>승인 세트 {handoff.target?.approved_snapshot_id} · 승인 v{handoff.target?.expected_version}</p>}
+      {(pinned || handoffBlocked) && <p><Link href="/reports">인계를 해제하고 일반 보고서 선택</Link></p>}
+      {handoffBlocked && <p role="alert">인계받은 회사·기간 또는 승인 세트를 확인할 수 없습니다.</p>}
       <p>마감된 기간의 재무제표 스냅샷을 파일로 표현합니다. 보고서 생성은 장부를 변경하지 않습니다.</p>
-      {definition?.code === "CASH_FLOW" && <p>현금흐름표는 대사 완료된 스냅샷에서만 생성합니다. <Link href="/financial-statements">현금흐름표 원천·대사 확인</Link>을 먼저 마쳐 주세요. 내려받는 파일은 내부 검증용입니다.</p>}
-      {definition?.code === "CHANGES_IN_EQUITY" && <p>자본변동표는 대사 완료된 스냅샷에서만 생성합니다. <Link href="/financial-statements">자본 구성요소·원천·대사 확인</Link>을 먼저 마쳐 주세요. 내려받는 파일은 내부 검증용이며 법정 승인이나 감사 완료를 뜻하지 않습니다.</p>}
-      {definition?.code === "CHANGES_IN_EQUITY" && <p>자본변동표는 현재 원천과 일치하는 독립 승인본만 새로 내보낼 수 있습니다. <Link href="/financial-statements">자본변동표 검토·승인</Link>을 먼저 완료하세요.</p>}
-      {definition?.code === "FINANCIAL_STATEMENT_SET" && <p>전체 세트 독립 승인 후 현재 원천과 일치하는 고정 revision만 내보냅니다. <Link href="/financial-statements">세트 구성·검토</Link></p>}
-      {definition?.code === "NOTES" && <p>주석 Export는 현재 원천과 일치하는 독립 승인 revision에서만 생성합니다. <Link href="/financial-statements">재무제표 주석 작성·검토·승인</Link>을 먼저 마쳐 주세요. 파일은 내부 검증용이며 법정 공시 적합성을 뜻하지 않습니다.</p>}
+      {definition?.code === "CASH_FLOW" && <p>현금흐름표는 대사 완료된 스냅샷에서만 생성합니다. <Link href={statementHref}>현금흐름표 원천·대사 확인</Link>을 먼저 마쳐 주세요. 내려받는 파일은 내부 검증용입니다.</p>}
+      {definition?.code === "CHANGES_IN_EQUITY" && <p>자본변동표는 대사 완료된 스냅샷에서만 생성합니다. <Link href={statementHref}>자본 구성요소·원천·대사 확인</Link>을 먼저 마쳐 주세요. 내려받는 파일은 내부 검증용이며 법정 승인이나 감사 완료를 뜻하지 않습니다.</p>}
+      {definition?.code === "CHANGES_IN_EQUITY" && <p>자본변동표는 현재 원천과 일치하는 독립 승인본만 새로 내보낼 수 있습니다. <Link href={statementHref}>자본변동표 검토·승인</Link>을 먼저 완료하세요.</p>}
+      {definition?.code === "FINANCIAL_STATEMENT_SET" && <p>전체 세트 독립 승인 후 현재 원천과 일치하는 고정 revision만 내보냅니다. <Link href={statementHref}>세트 구성·검토</Link></p>}
+      {definition?.code === "NOTES" && <p>주석 Export는 현재 원천과 일치하는 독립 승인 revision에서만 생성합니다. <Link href={statementHref}>재무제표 주석 작성·검토·승인</Link>을 먼저 마쳐 주세요. 파일은 내부 검증용이며 법정 공시 적합성을 뜻하지 않습니다.</p>}
       {definition?.code === "COMPARATIVE_FINANCIAL_STATEMENTS" && <p>비교 보고서는 독립 승인된 BS/IS 비교 Snapshot에서만 생성합니다. 재무제표 화면에서 비교 원천·재분류·승인을 먼저 확인하세요. 파일은 내부 검증용입니다.</p>}
       {catalog.length === 0 ? <p>현재 사용할 수 있는 보고서가 없습니다.</p> : <div className="report-center-form">
-        <label>보고서 종류<select aria-label="보고서 종류" value={reportCode} onChange={event => { setReportCode(event.target.value); setResolved(null); }}>
+        <label>보고서 종류<select aria-label="보고서 종류" disabled={pinned} value={reportCode} onChange={event => { setReportCode(event.target.value); setResolved(null); }}>
           {catalog.map(row => <option key={row.code} value={row.code}>{row.label}</option>)}
         </select></label>
         {periods.length === 0 ? <p>마감된 회계기간이 없습니다. <Link href="/closing">월마감 확인</Link> 후 재무제표 스냅샷을 준비해 주세요.</p> : <>
-          <label>마감된 회계기간<select aria-label="보고서 회계기간" value={periodId} onChange={event => selectPeriod(event.target.value)}>
-            {periods.map(row => <option key={row.id} value={row.id}>{row.start_date} ~ {row.end_date} · 마감 v{row.close_version}</option>)}
+          <label>마감된 회계기간<select aria-label="보고서 회계기간" disabled={pinned} value={periodId} onChange={event => selectPeriod(event.target.value)}>
+            <option value="">마감 기간 선택</option>{periods.map(row => <option key={row.id} value={row.id}>{row.start_date} ~ {row.end_date} · 마감 v{row.close_version}</option>)}
           </select></label>
           {definition?.code === "COMPARATIVE_FINANCIAL_STATEMENTS" && <label>비교 전기<select aria-label="비교 전기" value={comparisonPeriodId} onChange={event => { setComparisonPeriodId(event.target.value); requestKey.current = null; }}>
             {periods.filter(row => row.id !== periodId && row.end_date < (selectedPeriod?.end_date ?? "")).map(row => <option key={row.id} value={row.id}>{row.start_date} ~ {row.end_date}</option>)}
           </select></label>}
-          <label>기간 선택<select aria-label="보고기간 프리셋" value={preset} onChange={event => { setPreset(event.target.value as ReportPreset); setResolved(null); }}>
+          <label>기간 선택<select aria-label="보고기간 프리셋" disabled={pinned} value={preset} onChange={event => { setPreset(event.target.value as ReportPreset); setResolved(null); }}>
             {presets.map(row => <option key={row.code} value={row.code}>{row.label}</option>)}
           </select></label>
           {preset === "CUSTOM" && (definition?.period_mode === "AS_OF"
-            ? <label>기준일<input aria-label="보고서 기준일" type="date" value={asOf} onChange={event => setAsOf(event.target.value)} /></label>
-            : <><label>시작일<input aria-label="보고서 시작일" type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} /></label>
-              <label>종료일<input aria-label="보고서 종료일" type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} /></label></>)}
+            ? <label>기준일<input aria-label="보고서 기준일" type="date" value={asOf} onChange={event => { setResolved(null); setAsOf(event.target.value); }} /></label>
+            : <><label>시작일<input aria-label="보고서 시작일" disabled={pinned} type="date" value={dateFrom} onChange={event => { setResolved(null); setDateFrom(event.target.value); }} /></label>
+              <label>종료일<input aria-label="보고서 종료일" disabled={pinned} type="date" value={dateTo} onChange={event => { setResolved(null); setDateTo(event.target.value); }} /></label></>)}
           <label>출력 형식<select aria-label="출력 형식" value={format} onChange={event => setFormat(event.target.value as typeof format)}>
             {(definition?.formats ?? []).map(value => <option key={value} value={value}>{value}</option>)}
           </select></label>
@@ -210,7 +225,7 @@ export function ReportCenter({ company }: { company: Company }) {
             </> : periodError || "기간을 선택해 주세요."}
           </div>
           {resolved && !periodMatches && <p role="alert">해석된 기간과 선택한 CLOSED 회계기간이 일치하지 않습니다. 해당 마감 기간을 선택하거나 날짜를 조정해 주세요.</p>}
-          {definition?.can_generate ? <button className="button-accent" disabled={busy || resolving || !periodMatches} onClick={() => void generate()}>
+          {definition?.can_generate ? <button className="button-accent" disabled={busy || resolving || !periodMatches || handoffBlocked} onClick={() => void generate()}>
             {busy ? "처리 중…" : "보고서 생성"}
           </button> : <p>생성 권한이 없습니다. 이력 조회와 다운로드만 이용할 수 있습니다.</p>}
         </>}
@@ -221,6 +236,7 @@ export function ReportCenter({ company }: { company: Company }) {
       <p><strong>{statusLabels[selectedRun.status]}</strong> · {catalog.find(row => row.code === selectedRun.report_code)?.label ?? selectedRun.report_code} · {selectedRun.format}</p>
       <p>원천 스냅샷 {selectedRun.statement_set_id} · 마감 버전 {selectedRun.close_version} · 원천 digest {selectedRun.source_digest.slice(0, 12)}…</p>
       {selectedRun.error_code && <p role="alert">{errorLabels[selectedRun.error_code] ?? selectedRun.error_code}</p>}
+      {selectedRun.error_code === "REPORT_SOURCE_STALE" && <Link href={periodLink("/financial-statements", company.id, selectedRun.period_id)}>이 기간의 원천과 승인을 다시 확인</Link>}
       {selectedRun.status === "COMPLETED" && canDownload && <button disabled={busy} onClick={() => void download(selectedRun)}>파일 다운로드</button>}
     </section>}
     <section className="panel"><div className="section-toolbar"><h2>생성 이력</h2>{canDownload && <button onClick={() => void refreshHistory().catch(reason => setError(failure(reason)))}>새로고침</button>}</div>
@@ -232,7 +248,8 @@ export function ReportCenter({ company }: { company: Company }) {
           <td>마감 v{run.close_version}<small>스냅샷 {run.statement_set_id.slice(0, 8)}… · {run.source_digest.slice(0, 8)}…</small></td>
           <td><div className="workspace-buttons"><button onClick={() => setSelectedRun(run)}>상태</button>
             {run.status === "COMPLETED" && <button disabled={busy} onClick={() => void download(run)}>다운로드</button>}
-            {run.status === "FAILED" && catalog.find(row => row.code === run.report_code)?.can_generate && <button disabled={busy} onClick={() => void retry(run)}>재시도</button>}
+            {run.error_code === "REPORT_SOURCE_STALE" && <Link href={periodLink("/financial-statements", company.id, run.period_id)}>원천 다시 확인</Link>}
+            {run.status === "FAILED" && run.error_code !== "REPORT_SOURCE_STALE" && catalog.find(row => row.code === run.report_code)?.can_generate && <button disabled={busy} onClick={() => void retry(run)}>재시도</button>}
           </div></td></tr>)}
       </tbody></table></div>}
     </section>

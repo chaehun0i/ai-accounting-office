@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.accounting.api.router import Actor, CompanyScope, Container
 from app.contracts.errors import DatabaseUnavailable
@@ -63,6 +63,9 @@ class ReportRequest(BaseModel):
     format: Literal["PDF", "XLSX", "CSV"]
     period_id: UUID
     comparison_period_id: UUID | None = None
+    approved_snapshot_id: UUID | None = None
+    expected_version: int | None = Field(default=None, ge=1)
+    expected_review_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     period_preset: Preset
     date_from: date | None = None
     date_to: date | None = None

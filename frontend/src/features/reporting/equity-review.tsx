@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { approvedReportLink } from "./journey";
 import { useEffect, useRef, useState } from "react";
 import { authenticatedRequest } from "@/features/auth/session";
 import type { Company } from "@/features/companies/selection-state";
@@ -100,6 +102,7 @@ export function EquityReview({ company, snapshotId, basePath = "/equity/statemen
         && ["period.read", "financial_statement.read", "report.generate", "report.export"].every(permission => company.permissions.includes(permission))
         && <fieldset disabled={busy}><legend>승인 세트 내보내기</legend>
           <p>승인 버전 {review.version} · 원천 digest {exportTarget.expected_review_digest}</p>
+          <p><Link href={approvedReportLink(company.id, exportTarget.period_id, snapshotId, review.version, exportTarget.expected_review_digest)}>Report Center에서 이 승인 세트 열기</Link></p>
           <label>파일 형식 <select value={format} onChange={event => { setFormat(event.target.value); setConfirmed(false); }}>
             <option>PDF</option><option>XLSX</option><option>CSV</option>
           </select></label>
