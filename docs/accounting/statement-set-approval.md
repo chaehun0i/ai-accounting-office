@@ -32,6 +32,10 @@ Snapshot 금액은 복사하거나 다시 계산하지 않는다. 참조된 원�
 
 파일은 회사·보고기간·생성시각·세트 revision ID·close/taxonomy version·원천 digest·승인 ID/검토자/시각 및 내부 검증 상태를 표시한다. 고정 세트 내용 조회와 Export는 같은 읽기 함수를 사용하며, 과거 승인본도 고정된 금액·주석 본문을 조회할 수 있다. 기존 개별 보고서 카탈로그는 유지한다. 화면은 회사·기간·revision별 상태를 격리하며 기존 독립 검토 UI를 재사용한다.
 
+### Report Center로 승인본 인계
+
+승인 화면에서 이동한 Report Center는 회사와 CLOSED 기간, 세트 ID, 승인 버전, 원천 digest를 고정하며 파일 형식만 선택한다. `POST /reports/generations`는 `approved_snapshot_id`, `expected_version`, `expected_review_digest`를 전달받아 기존 내보내기 서비스에서 권한·현재성·승인을 다시 검증한다. 요청 이후 원천이 변경되면 다른 revision으로 대체하지 않는다. 원천이 오래된 실패 건은 재무제표 화면에서 같은 기간을 다시 확인하며, 과거 완료 파일은 권한에 따라 이력에서 내려받을 수 있다.
+
 ## 검증과 제한
 
 기존 실제 CLOSED SCE/Notes 통합 fixture를 재사용한다. 다섯 제표 수집, 미승인 원천 차단, 세트 멱등 생성, 반려·재요청·독립 승인, 회사 격리, 동시 생성·승인, DB 멤버 검사/불변성/자기 승인 차단, 원본 BS/IS GENERATED 유지, 세 형식 Export·다운로드 digest와 stale 이후 과거 파일 보존을 검증한다. migration lifecycle은 빈 DB/기존 head upgrade·downgrade·metadata/FK·업무 JSON 부재를 검사한다. 실제 명령과 최종 4건 통과(109.09초)이며 같은 금액·본문 읽기와 경쟁 경로를 확인했다.
