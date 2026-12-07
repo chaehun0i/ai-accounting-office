@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { journalLink } from "./journey";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authenticatedRequest } from "@/features/auth/session";
 import type { Company } from "@/features/companies/selection-state";
@@ -200,7 +201,7 @@ export function DisclosureWorkspace({ company, period }: { company: Company; per
     </>}
     {source && <div className="disclosure-source"><h3>숫자 원천</h3><p>{source.source_type} · {source.source_code} · {formatMoney(source.amount)}</p>
       {source.source_path && <Link href={source.source_path}>원천 상세 열기</Link>}
-      {source.journal_ids.length > 0 && <p>Journal: {source.journal_ids.map(id => <Link key={id} href={`/journals/${id}`}>{id} </Link>)}</p>}
+      {source.journal_ids.length > 0 && <p>Journal: {source.journal_ids.map(id => <Link key={id} href={journalLink(id)}>{id} </Link>)}</p>}
       {source.journal_line_ids.length > 0 && <p>Journal Line: {source.journal_line_ids.join(", ")}</p>}
       {source.evidence_ids.length > 0 && <p>Evidence: {source.evidence_ids.join(", ")}</p>}
     </div>}
