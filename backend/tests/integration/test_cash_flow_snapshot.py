@@ -13,10 +13,10 @@ from app.companies.infrastructure.models import MembershipModel
 from app.reporting.cash_flow.models import CashFlowClassificationModel
 from app.reporting.cash_flow.snapshot_models import CashFlowEventModel, CashFlowStatementModel
 from app.reporting.cash_flow.snapshot_repository import CashSnapshotRepository
+from tests.integration.closing_steps import close_period, request, reviewer
+from tests.integration.reporting_setup import closed_company
 from tests.integration.test_cash_flow_indirect import classify, setup_rules
-from tests.integration.test_closing_workflow import request, reviewer
 from tests.integration.test_finance_flow import post_journal
-from tests.integration.test_financial_statements import closed_company
 from tests.integration.test_journal_flow import command, prepare
 from tests.integration.test_onboarding import save
 
@@ -241,27 +241,6 @@ def test_incomplete_preflight_permission_and_atomic_retry(api_client, auth_servi
     with Session(connection, join_transaction_mode="create_savepoint") as session:
         assert session.scalar(select(func.count()).select_from(CashFlowStatementModel)) == 0
     assert request(api_client, writer, "/cash-flow/generate", payload).status_code == 201
-
-
-def close_period(client, owner, writer, review, period_id):
-    run = request(client, writer, "/closing-runs", {"accounting_period_id": period_id})
-    assert run.status_code == 201, run.text
-    approval = request(
-        client, review, f"/closing-runs/{run.json()['id']}/submit", {"reason": "review"}
-    )
-    assert approval.status_code == 200, approval.text
-    approved = request(
-        client, owner, f"/closing-approvals/{approval.json()['id']}/approve", {"reason": "approve"}
-    )
-    assert approved.status_code == 200, approved.text
-    closed = request(
-        client,
-        owner,
-        f"/closing-runs/{run.json()['id']}/close",
-        {"approval_id": approval.json()["id"]},
-    )
-    assert closed.status_code == 200, closed.text
-    return run.json()["id"]
 
 
 def test_current_stale_after_reopen_and_reclose_then_new_snapshot(api_client, auth_service):

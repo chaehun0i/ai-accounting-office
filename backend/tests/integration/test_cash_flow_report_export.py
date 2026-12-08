@@ -9,8 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.reporting.cash_flow.models import CashFlowClassificationModel
+from tests.integration.closing_steps import request
 from tests.integration.test_cash_flow_snapshot import ready_snapshot
-from tests.integration.test_closing_workflow import request
 
 
 @pytest.mark.parametrize("format", ["CSV", "XLSX", "PDF"])

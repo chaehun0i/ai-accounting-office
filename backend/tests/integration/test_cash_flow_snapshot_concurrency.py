@@ -18,8 +18,8 @@ from app.companies.infrastructure.seed import seed_permissions
 from app.core.config import Settings
 from app.main import create_app
 from app.reporting.cash_flow.snapshot_models import CashFlowLineModel, CashFlowStatementModel
+from tests.integration.closing_steps import request
 from tests.integration.test_cash_flow_snapshot import ready_snapshot
-from tests.integration.test_closing_workflow import request
 
 
 def test_committed_parallel_generation_and_late_child_insert_seal(db_engine, tmp_path):

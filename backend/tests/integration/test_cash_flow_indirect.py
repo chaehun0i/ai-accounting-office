@@ -15,9 +15,9 @@ from app.reporting.financial_statements.infrastructure.models import (
     StatementSetModel,
     StatementSnapshotModel,
 )
-from tests.integration.test_closing_workflow import request, reviewer
+from tests.integration.closing_steps import close_period, request, reviewer
+from tests.integration.reporting_setup import closed_company
 from tests.integration.test_finance_flow import post_journal
-from tests.integration.test_financial_statements import closed_company
 from tests.integration.test_journal_flow import prepare
 
 
@@ -295,33 +295,7 @@ def test_closed_ledger_non_cash_ar_ap_bridge(api_client, auth_service):
                 {"account_id": accounts[credit], "credit_amount": amount},
             ],
         )
-    run = request(
-        api_client,
-        writer,
-        "/closing-runs",
-        {"accounting_period_id": payload["accounting_period_id"]},
-    )
-    assert run.status_code == 201, run.text
-    approval = request(
-        api_client, review, f"/closing-runs/{run.json()['id']}/submit", {"reason": "월마감"}
-    )
-    assert approval.status_code == 200, approval.text
-    assert (
-        request(
-            api_client,
-            owner,
-            f"/closing-approvals/{approval.json()['id']}/approve",
-            {"reason": "확인"},
-        ).status_code
-        == 200
-    )
-    closed = request(
-        api_client,
-        owner,
-        f"/closing-runs/{run.json()['id']}/close",
-        {"approval_id": approval.json()["id"]},
-    )
-    assert closed.status_code == 200, closed.text
+    close_period(api_client, owner, writer, review, payload["accounting_period_id"])
     period_id = payload["accounting_period_id"]
     accounts, period = setup_rules(
         api_client,

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.evidence.infrastructure.models import EvidenceModel
 from app.reporting.cash_flow.models import CashFlowAllocationModel
-from tests.integration.test_closing_workflow import request, reviewer
+from tests.integration.closing_steps import close_period, reviewer
 from tests.integration.test_finance_flow import post_journal
 from tests.integration.test_intake_api import upload
 from tests.integration.test_journal_flow import prepare
@@ -46,35 +46,7 @@ def test_complex_cash_allocation_revision_and_company_isolation(api_client, auth
             {"account_id": accounts["기타수익"], "credit_amount": "10.0000"},
         ],
     )
-    run = request(
-        api_client,
-        writer,
-        "/closing-runs",
-        {"accounting_period_id": payload["accounting_period_id"]},
-    )
-    assert run.status_code == 201, run.text
-    approval = request(
-        api_client, review, f"/closing-runs/{run.json()['id']}/submit", {"reason": "월마감"}
-    )
-    assert approval.status_code == 200, approval.text
-    assert (
-        request(
-            api_client,
-            owner,
-            f"/closing-approvals/{approval.json()['id']}/approve",
-            {"reason": "확인"},
-        ).status_code
-        == 200
-    )
-    assert (
-        request(
-            api_client,
-            owner,
-            f"/closing-runs/{run.json()['id']}/close",
-            {"approval_id": approval.json()["id"]},
-        ).status_code
-        == 200
-    )
+    close_period(api_client, owner, writer, review, payload["accounting_period_id"])
     period = next(
         row
         for row in api_client.get("/accounting/periods", headers=writer).json()

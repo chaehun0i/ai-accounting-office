@@ -1,7 +1,7 @@
 """월마감의 실제 PostgreSQL 기간 잠금과 두 사람 승인을 검증합니다."""
 
 from calendar import monthrange
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -10,44 +10,12 @@ from sqlalchemy.orm import Session
 
 from app.accounting.periods.infrastructure.models import PeriodModel
 from app.closing.infrastructure.models import ClosingCheckModel
-from app.companies.infrastructure.models import MembershipModel
 from tests.fixtures.reconciliation.adapter import canonical_csv, rows
+from tests.integration.closing_steps import request, reviewer
 from tests.integration.test_bank_reconciliation import prepare_bank
 from tests.integration.test_finance_flow import finance_setup, post_journal
 from tests.integration.test_intake_api import confirm, preview
 from tests.integration.test_journal_flow import command, prepare
-
-
-def request(client, headers, path, payload=None, key=None):
-    return client.post(
-        path,
-        headers={**headers, "Idempotency-Key": key or str(uuid4())},
-        json=payload or {},
-    )
-
-
-def reviewer(client, owner, connection):
-    response = client.post(
-        "/auth/register",
-        json={"email": "reviewer-closing@example.com", "password": "StrongPassword!2026"},
-    )
-    assert response.status_code == 201, response.text
-    token = response.json()["access_token"]
-    user = client.get("/auth/me", headers={"Authorization": "Bearer " + token}).json()
-    with Session(connection, join_transaction_mode="create_savepoint") as session:
-        session.add(
-            MembershipModel(
-                id=uuid4(),
-                company_id=UUID(owner["X-Company-ID"]),
-                user_id=UUID(user["id"]),
-                role_code="REVIEWER",
-                status="ACTIVE",
-                joined_at=datetime.now(UTC),
-                version=1,
-            )
-        )
-        session.commit()
-    return {**owner, "Authorization": "Bearer " + token}
 
 
 def test_close_requires_fresh_checks_and_separate_reviewer(api_client, auth_service, db_engine):

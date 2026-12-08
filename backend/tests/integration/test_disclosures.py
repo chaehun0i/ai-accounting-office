@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from tests.integration.test_financial_statements import closed_company
+from tests.integration.reporting_setup import closed_company
 
 
 def test_disclosure_generation_blocks_without_statement_set(api_client, auth_service):
