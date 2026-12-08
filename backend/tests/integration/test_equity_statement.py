@@ -17,31 +17,9 @@ from app.reporting.disclosures.models import (
     DisclosureValueModel,
 )
 from app.reporting.equity.models import EquityStatementModel
-from tests.integration.test_closing_workflow import request, reviewer
+from tests.integration.closing_steps import close_period, request, reviewer
 from tests.integration.test_finance_flow import post_journal
 from tests.integration.test_journal_flow import prepare
-
-
-def close(client, owner, writer, review, period_id):
-    run = request(client, writer, "/closing-runs", {"accounting_period_id": period_id})
-    assert run.status_code == 201, run.text
-    approval = request(
-        client, review, f"/closing-runs/{run.json()['id']}/submit", {"reason": "월마감"}
-    )
-    assert approval.status_code == 200, approval.text
-    assert (
-        request(
-            client, owner, f"/closing-approvals/{approval.json()['id']}/approve", {"reason": "확인"}
-        ).status_code
-        == 200
-    )
-    result = request(
-        client,
-        owner,
-        f"/closing-runs/{run.json()['id']}/close",
-        {"approval_id": approval.json()["id"]},
-    )
-    assert result.status_code == 200, result.text
 
 
 @pytest.mark.parametrize("physical_transfer", [False, True])
@@ -114,7 +92,26 @@ def test_equity_rollforward_uses_prior_bs_and_current_is(
             {"account_id": accounts["매출"], "credit_amount": "100.0000"},
         ],
     )
-    close(api_client, owner, writer, review, january["id"])
+    if not physical_transfer:
+        assert capital["status"] == "POSTED"
+        ledger = api_client.get(
+            "/ledger",
+            headers=writer,
+            params={
+                "account_id": accounts["현금및현금성자산"],
+                "date_from": january["start_date"],
+                "date_to": january["end_date"],
+            },
+        )
+        assert ledger.status_code == 200, ledger.text
+        assert Decimal(ledger.json()[-1]["running_balance"]) == Decimal("300")
+        trial = api_client.get(
+            "/trial-balance", headers=writer, params={"period_id": january["id"]}
+        )
+        assert trial.status_code == 200, trial.text
+        assert sum(Decimal(row["period_debit"]) for row in trial.json()) == Decimal("300")
+        assert sum(Decimal(row["period_credit"]) for row in trial.json()) == Decimal("300")
+    close_period(api_client, owner, writer, review, january["id"])
     assert (
         request(
             api_client, writer, "/financial-statements/generate", {"period_id": january["id"]}
@@ -179,7 +176,7 @@ def test_equity_rollforward_uses_prior_bs_and_current_is(
             {"account_id": accounts["미지급배당금"], "credit_amount": "10.0000"},
         ],
     )
-    close(api_client, owner, writer, review, february["id"])
+    close_period(api_client, owner, writer, review, february["id"])
     assert (
         request(
             api_client, writer, "/financial-statements/generate", {"period_id": february["id"]}
@@ -585,7 +582,7 @@ def test_equity_rollforward_uses_prior_bs_and_current_is(
             {"account_id": accounts["현금및현금성자산"], "credit_amount": "6.0000"},
         ],
     )
-    close(api_client, owner, writer, review, march["id"])
+    close_period(api_client, owner, writer, review, march["id"])
     assert (
         request(
             api_client, writer, "/financial-statements/generate", {"period_id": march["id"]}
@@ -1142,7 +1139,7 @@ def test_equity_stale_readiness_never_invents_amounts_or_changes_snapshots(
     api_client, auth_service
 ):
     from app.closing.infrastructure.models import ClosingRunModel
-    from tests.integration.test_financial_statements import closed_company
+    from tests.integration.reporting_setup import closed_company
 
     owner, writer, period_id, run_id, journal, connection = closed_company(api_client, auth_service)
     generated = request(

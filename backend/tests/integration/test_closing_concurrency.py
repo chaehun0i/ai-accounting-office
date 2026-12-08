@@ -2,8 +2,8 @@
 
 from uuid import uuid4
 
+from tests.integration.closing_steps import request, reviewer
 from tests.integration.test_business_document_concurrency import parallel
-from tests.integration.test_closing_workflow import request, reviewer
 
 pytest_plugins = ["tests.integration.test_business_document_concurrency"]
 

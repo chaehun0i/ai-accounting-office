@@ -6,9 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.evidence.infrastructure.models import EvidenceModel
+from tests.integration.closing_steps import close_period, request, reviewer
 from tests.integration.test_cash_flow_indirect import classify, setup_rules
 from tests.integration.test_cash_flow_snapshot import ready_snapshot
-from tests.integration.test_closing_workflow import request, reviewer
 from tests.integration.test_finance_flow import post_journal
 from tests.integration.test_intake_api import upload
 from tests.integration.test_journal_flow import prepare
@@ -102,32 +102,7 @@ def test_verified_non_cash_pair_is_disclosed_without_changing_cash_totals(api_cl
             {"account_id": accounts["감가상각누계액"], "credit_amount": "10.0000"},
         ],
     )
-    run = request(
-        api_client, writer, "/closing-runs", {"accounting_period_id": base["accounting_period_id"]}
-    )
-    assert run.status_code == 201, run.text
-    approval = request(
-        api_client, review, f"/closing-runs/{run.json()['id']}/submit", {"reason": "월마감"}
-    )
-    assert approval.status_code == 200, approval.text
-    assert (
-        request(
-            api_client,
-            owner,
-            f"/closing-approvals/{approval.json()['id']}/approve",
-            {"reason": "확인"},
-        ).status_code
-        == 200
-    )
-    assert (
-        request(
-            api_client,
-            owner,
-            f"/closing-runs/{run.json()['id']}/close",
-            {"approval_id": approval.json()["id"]},
-        ).status_code
-        == 200
-    )
+    close_period(api_client, owner, writer, review, base["accounting_period_id"])
     roles = [
         ("매출", "OPERATING_RESULT", None),
         ("감가상각비", "NONCASH_PAIR", "감가상각누계액"),
@@ -271,32 +246,7 @@ def test_verified_disposal_gain_and_proceeds_reconcile_separately(api_client, au
             {"account_id": accounts["기타수익"], "credit_amount": "20.0000"},
         ],
     )
-    close = request(
-        api_client, writer, "/closing-runs", {"accounting_period_id": base["accounting_period_id"]}
-    )
-    assert close.status_code == 201, close.text
-    approval = request(
-        api_client, review, f"/closing-runs/{close.json()['id']}/submit", {"reason": "월마감"}
-    )
-    assert approval.status_code == 200, approval.text
-    assert (
-        request(
-            api_client,
-            owner,
-            f"/closing-approvals/{approval.json()['id']}/approve",
-            {"reason": "확인"},
-        ).status_code
-        == 200
-    )
-    assert (
-        request(
-            api_client,
-            owner,
-            f"/closing-runs/{close.json()['id']}/close",
-            {"approval_id": approval.json()["id"]},
-        ).status_code
-        == 200
-    )
+    close_period(api_client, owner, writer, review, base["accounting_period_id"])
     mapped, period = setup_rules(
         api_client,
         writer,

@@ -6,7 +6,7 @@ from uuid import uuid4
 from openpyxl import load_workbook
 
 from app.storage.domain.contracts import StorageUnavailable
-from tests.integration.test_financial_statements import closed_company
+from tests.integration.reporting_setup import closed_company
 
 
 def test_generation_pins_closed_source_and_replays_without_duplicate(api_client, auth_service):

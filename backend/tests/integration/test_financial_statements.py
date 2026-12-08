@@ -11,66 +11,8 @@ from app.reporting.financial_statements.infrastructure.models import (
     ReportAccountMappingModel,
     StatementSetModel,
 )
-from tests.integration.test_closing_workflow import request, reviewer
-from tests.integration.test_finance_flow import post_journal
-from tests.integration.test_journal_flow import prepare
-
-
-def closed_company(client, auth_service, *, custom_account=False):
-    owner, writer, payload, connection = prepare(client, auth_service)
-    review = reviewer(client, owner, connection)
-    accounts = {
-        row["account_name"]: row["id"] for row in client.get("/accounts", headers=writer).json()
-    }
-    cash_account = accounts["현금및현금성자산"]
-    if custom_account:
-        created = client.post(
-            "/accounts",
-            headers=writer,
-            json={
-                "account_code": "TEST_CUSTOM_ASSET",
-                "account_name": "신규 관리 자산",
-                "account_type": "ASSET",
-            },
-        )
-        assert created.status_code == 201, created.text
-        cash_account = created.json()["id"]
-    journal = post_journal(
-        client,
-        owner,
-        writer,
-        {
-            "accounting_period_id": payload["accounting_period_id"],
-            "entry_date": payload["entry_date"],
-            "source_type": "MANUAL",
-        },
-        [
-            {"account_id": cash_account, "debit_amount": "100.0000"},
-            {"account_id": accounts["매출"], "credit_amount": "100.0000"},
-        ],
-    )
-    run = request(
-        client, writer, "/closing-runs", {"accounting_period_id": payload["accounting_period_id"]}
-    )
-    assert run.status_code == 201, run.text
-    approval = request(
-        client, review, f"/closing-runs/{run.json()['id']}/submit", {"reason": "월마감"}
-    )
-    assert approval.status_code == 200, approval.text
-    assert (
-        request(
-            client, owner, f"/closing-approvals/{approval.json()['id']}/approve", {"reason": "확인"}
-        ).status_code
-        == 200
-    )
-    closed = request(
-        client,
-        owner,
-        f"/closing-runs/{run.json()['id']}/close",
-        {"approval_id": approval.json()["id"]},
-    )
-    assert closed.status_code == 200, closed.text
-    return owner, writer, payload["accounting_period_id"], run.json()["id"], journal, connection
+from tests.integration.closing_steps import request
+from tests.integration.reporting_setup import closed_company
 
 
 def test_closed_period_generates_balanced_bs_is_and_drilldown(api_client, auth_service):

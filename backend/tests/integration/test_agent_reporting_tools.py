@@ -24,8 +24,8 @@ from app.tools.adapters.mcp import create_mcp_server
 from app.tools.approved_reports import definition as approved_report_tool
 from app.tools.comparatives import definition as comparison_tool
 from app.tools.contracts import ToolContext
+from tests.integration.reporting_setup import closed_company
 from tests.integration.test_cash_flow_snapshot import ready_snapshot
-from tests.integration.test_financial_statements import closed_company
 from tests.integration.test_journal_flow import prepare
 
 

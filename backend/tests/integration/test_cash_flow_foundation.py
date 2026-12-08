@@ -3,7 +3,7 @@
 from decimal import Decimal
 from uuid import uuid4
 
-from tests.integration.test_financial_statements import closed_company
+from tests.integration.reporting_setup import closed_company
 
 
 def test_cash_flow_preflight_requires_explicit_scope_and_classification(api_client, auth_service):

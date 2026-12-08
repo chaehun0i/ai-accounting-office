@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.reporting.statement_sets.models import StatementSetRevisionModel
 from app.reporting.statement_sets.review_models import StatementSetReviewModel
-from tests.integration.test_closing_workflow import request
+from tests.integration.closing_steps import request
 
 
 def exercise(client, owner, writer, reviewer, period, equity, note, connection, concurrent):
@@ -232,9 +232,9 @@ def exercise(client, owner, writer, reviewer, period, equity, note, connection, 
         assert rejected.status_code == 409, rejected.text
     run_id = None
     for format in ("CSV", "XLSX", "PDF"):
-        report_run = request(
-            client, writer, "/reports/generations", {**report, **pinned, "format": format}
-        )
+        payload = {**report, **pinned, "format": format}
+        key = str(uuid4())
+        report_run = request(client, writer, "/reports/generations", payload, key)
         assert report_run.status_code == 201 and report_run.json()["status"] == "COMPLETED", (
             report_run.text
         )
@@ -246,6 +246,8 @@ def exercise(client, owner, writer, reviewer, period, equity, note, connection, 
             and sha256(download.content).hexdigest() == download.headers["X-Content-SHA256"]
         )
         if format == "CSV":
+            replayed = request(client, writer, "/reports/generations", payload, key)
+            assert replayed.status_code == 201 and replayed.json()["id"] == run_id
             text = download.content.decode()
             assert all(
                 kind in text
@@ -293,4 +295,4 @@ def exercise(client, owner, writer, reviewer, period, equity, note, connection, 
         f"/reports/generations/{export.json()['answer_resource_id']}/download", headers=owner
     )
     assert artifact.status_code == 200 and bundle["snapshot_digest"] in artifact.content.decode()
-    return bundle, report, run_id
+    return bundle, {**report, **pinned}, run_id

@@ -2,32 +2,9 @@
 
 from uuid import uuid4
 
-from tests.integration.test_closing_workflow import request, reviewer
+from tests.integration.closing_steps import close_period, reviewer
 from tests.integration.test_finance_flow import post_journal
 from tests.integration.test_journal_flow import prepare
-
-
-def _close(client, owner, writer, review, period_id):
-    run = request(client, writer, "/closing-runs", {"accounting_period_id": period_id})
-    assert run.status_code == 201, run.text
-    approval = request(
-        client, review, f"/closing-runs/{run.json()['id']}/submit", {"reason": "마감"}
-    )
-    assert approval.status_code == 200, approval.text
-    approved = request(
-        client,
-        owner,
-        f"/closing-approvals/{approval.json()['id']}/approve",
-        {"reason": "마감 확인"},
-    )
-    assert approved.status_code == 200, approved.text
-    closed = request(
-        client,
-        owner,
-        f"/closing-runs/{run.json()['id']}/close",
-        {"approval_id": approval.json()["id"]},
-    )
-    assert closed.status_code == 200, closed.text
 
 
 def _post_income(client, owner, writer, period_id, date, amount):
@@ -55,9 +32,9 @@ def test_closed_comparison_reclass_approval_and_report_export(api_client, auth_s
     current = next(row for row in periods if row["period_no"] == 3)
     _post_income(api_client, owner, writer, prior["id"], "2026-01-02", "100.0000")
     _post_income(api_client, owner, writer, current["id"], "2026-03-02", "125.2500")
-    _close(api_client, owner, writer, review, prior["id"])
-    _close(api_client, owner, writer, review, intervening["id"])
-    _close(api_client, owner, writer, review, current["id"])
+    close_period(api_client, owner, writer, review, prior["id"])
+    close_period(api_client, owner, writer, review, intervening["id"])
+    close_period(api_client, owner, writer, review, current["id"])
     for period in (prior, current):
         generated = api_client.post(
             "/financial-statements/generate",
