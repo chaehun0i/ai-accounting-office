@@ -16,7 +16,7 @@
 | Agent | Registry→Application 조회·초안·공동 검토·비교 검토·사람 확인 승인본 Export | 다른 변경성 Action, 상시 worker·취소·장애 복구 운영 필요. 기존 Tool 지원 범위와 구분 |
 | 계정·팀 | 인증·회사 격리·초대·RBAC. [PR #138](https://github.com/chaehun0i/ai-accounting-office/pull/138)에서 일반 구성원 역할 변경·회수·권한 확대 독립 승인·감사 이력 검증 | 계정 복구·이메일 검증·관리자 자체 변경·소유권 이전·회수된 멤버십 복구는 별도 범위. [팀 접근 관리 계약](../platform/identity-company.md#팀-접근-검토) |
 | 배포 준비 | liveness와 DB/migration readiness. [운영 관측·알림·대응](../platform/incident-response.md)은 #139에서 검증 | 운영 환경 배포, 외부 알림, 관측·capacity 실측, 배포/롤백 훈련 필요 |
-| 복구·출시 | 합성 Pilot·로컬 DB 및 파일 일관 백업과 격리 복원 (#137) | PITR·오프사이트·운영 RPO≤15분/RTO≤4시간·월간 훈련·최종 Release Gate 필요 |
+| 복구·출시 | 합성 Pilot, DB·파일 일관 백업과 격리 복원, 월간 훈련 이력·준비성·장애 증빙 연결. [운영 절차](../platform/accounting-recovery.md#월간-훈련-기록) | 운영 스케줄 등록 및 연속 훈련, PITR/WAL, 오프사이트, 운영 RPO≤15분/RTO≤4시간 실측, 실제 고객 Pilot·최종 Release Gate 필요 |
 | 실제 고객 Pilot | 미실행 | 사용자가 실제 자료가 없음을 확인함. 허가된 원천·기준 장부·독립 Reviewer와 sign-off 필요 |
 
 실행 순서는 #112의 원천/표시 계약 확정, 전체 제표 세트 승인, 고정자산 장부 연결을 핵심 회계 트랙으로 삼는다. 재고/원가·세무는 검증된 정책과 대상 업종의 범위를 정해 별도 수직 기능으로 완성한다. 운영 트랙은 readiness 이후 일관 복구·관측·Release Gate를 진행한다. 고객 자료나 외부 자격증명이 필요한 검증을 합성자료 통과로 대체하지 않는다.
