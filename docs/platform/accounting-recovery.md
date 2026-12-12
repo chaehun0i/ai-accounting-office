@@ -24,6 +24,23 @@ python scripts/accounting_recovery.py restore --container ISOLATED --bundle NEW_
 
 ## 월간 훈련 기록
 
+월 1회 운영 스케줄에서 검증 대상 번들과 별도 보관한 receipt를 선택한다. 운영자 전용 ACL을 적용한 로컬 `OPERATIONS_DB`와 원본 Storage 및 번들과 겹치지 않는 격리 전용 디렉터리를 준비한다. 컨테이너는 복원 전용 클러스터를 지정한다. 스케줄러가 동일 요청을 재전송할 때는 UUID를 재사용하고, 새 실행마다 새 UUID를 부여한다.
+
+```text
+python scripts/accounting_recovery_drill.py run --request-id UUID --container ISOLATED --bundle BUNDLE --manifest-sha256 RECEIPT --source-storage SOURCE_STORE --isolated-root ISOLATED_DIRECTORY
+python scripts/accounting_recovery_drill.py history
+python scripts/accounting_recovery_drill.py readiness
+python scripts/accounting_recovery_drill.py assessments
+```
+
+동일 운영 DB에서 한 번에 하나의 훈련만 실행한다. 실패, 중단 또는 확인 불충분을 재시도할 때는 새 UUID와 같은 receipt 및 `--retry-of DRILL_ID`를 지정한다. 강제 종료 뒤 RUNNING이 남으면 운영자가 프로세스와 복원 자식 작업이 모두 종료되었음을 확인한 후에만 `record-interruption --id DRILL_ID --process-stopped`로 기록한다. 자동 잠금 해제는 수행하지 않는다.
+
+복원 결과에는 POSTED 전표, 승인 이력, Report Artifact와 연결 파일이 모두 있어야 대표 회계 훈련으로 인정된다. 결과가 정상 복원이어도 이 표본이 부족하면 INSUFFICIENT다. 운영 DB에는 receipt와 집계 건수, 실행 시각, 제한된 실패 코드가 남는다. DB URL, 회사 식별자, 파일 경로와 원문은 포함하지 않는다. 운영자 OS 권한으로만 조회한다.
+
+정책 `accounting-recovery-monthly-v1`은 UTC 달력 월 기준 최신 실행이 VERIFIED일 때 DRILL_READY를 기록한다. 이전 달 결과는 STALE로, 미실행·실패·중단·검증 불충분은 각 상태로 표시한다. 이 판정은 훈련 증빙의 준비성을 나타낸다. PITR/WAL, 오프사이트 보존 및 실제 운영 RPO/RTO는 별도 증거가 필요하다.
+
+복구 장애 ID와 장애 탐지 이후에 시작한 검증 완료 훈련 ID를 `handoff --incident INCIDENT_ID --drill DRILL_ID`로 연결한다. 기존 운영 CLI에서 이력을 확인한다. 장애 종료 전에는 해당 복구 신호, 운영자 확인, 현재 READY 점검 및 연결한 훈련 증거가 필요하다.
+
 - 백업 시작·완료, snapshot 시각, 모의 장애 기준 시각, 복원 시작·종료, 최종 사용자 검증 종료
 - receipt, 원천 DB 버전·migration, 대상 격리 환경, 회사·마감기간·POSTED·승인·증빙·Artifact 건수
 - 실패 또는 재시도 내역, RPO·RTO 비교, 독립 운영 검토 결과
@@ -45,3 +62,5 @@ python -m pytest --require-postgres -q -s tests/integration/recovery_drill.py::t
 2026-12-01 로컬 PostgreSQL 17 훈련 2건 통과. 전체 경로에서 회사 2개, CLOSED 기간 3개, POSTED 전표 8건, 제표 세트 승인 1건, 증빙 1건, Report Artifact 10건과 파일 11개를 대조했다. 모의 복원 시작 시점의 snapshot age는 20.53초, 격리 복원과 CLI 검증은 8.26초였다. 각각 목표 15분과 4시간 이내인 로컬 참고값이며 운영 장애 기준 RPO/RTO와 서비스 인계 시간은 아직 측정하지 않았다.
 
 환경변수 OPERATIONS_DB를 공유하면 backup·verify·restore의 성공 및 실패가 [운영 장애 이력](incident-response.md)에 기록된다. 이벤트에는 백업 경로·해시·DB 주소를 저장하지 않는다.
+
+관리형 훈련 검증은 [#145](https://github.com/chaehun0i/ai-accounting-office/issues/145)에서 추적한다. 로컬 격리 복원에서 회사 2개, POSTED 전표 8건, 승인 이력 1건, Report Artifact 10건과 연결 파일 11개를 대사했다. 관리형 경로의 격리 복원·CLI 검증은 한 실행에서 11.31초였다. 동일 요청 재실행, 원본 클러스터 차단, 새 요청의 실패 재시도 및 장애 증빙 연결 후 종료를 검증했다.

@@ -18,6 +18,7 @@ READINESS = {
 POLICY = {
     **READINESS,
     "API_FAILURES": ("warning", "application_api", "incident-response.md"),
+    "RECOVERY_DRILL": ("critical", "recovery", "accounting-recovery.md"),
     **{
         f"RECOVERY_{step}": ("critical", "recovery", "accounting-recovery.md")
         for step in ("BACKUP", "VERIFY", "RESTORE")
@@ -41,6 +42,25 @@ CREATE TABLE IF NOT EXISTS latest_probe (
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY, incident_id INTEGER REFERENCES incidents(id),
     occurred REAL NOT NULL, code TEXT NOT NULL, transition TEXT NOT NULL, request_id TEXT
+);
+CREATE TABLE IF NOT EXISTS recovery_drills (
+    id INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE,
+    receipt TEXT NOT NULL, retry_of INTEGER REFERENCES recovery_drills(id),
+    started REAL NOT NULL, finished REAL, snapshot REAL, duration REAL,
+    status TEXT NOT NULL
+        CHECK(status IN ('RUNNING','VERIFIED','FAILED','INTERRUPTED','INSUFFICIENT')),
+    reason TEXT, posted INTEGER, approvals INTEGER, artifacts INTEGER, objects INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS active_recovery_drill
+ON recovery_drills(status) WHERE status='RUNNING';
+CREATE TABLE IF NOT EXISTS recovery_readiness (
+    id INTEGER PRIMARY KEY, drill_id INTEGER REFERENCES recovery_drills(id),
+    assessed REAL NOT NULL, policy TEXT NOT NULL, status TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS incident_recovery_evidence (
+    incident_id INTEGER NOT NULL REFERENCES incidents(id),
+    drill_id INTEGER NOT NULL REFERENCES recovery_drills(id),
+    PRIMARY KEY (incident_id, drill_id)
 );
 """
 logger = logging.getLogger("accounting_office")
@@ -186,6 +206,17 @@ class Operations:
                 ):
                     raise ValueError("acknowledgement and fresh verified recovery required")
                 trace = latest["request_id"]
+                if (
+                    incident["code"].startswith("RECOVERY_")
+                    and db.execute(
+                        "SELECT 1 FROM incident_recovery_evidence e "
+                        "JOIN recovery_drills d ON d.id=e.drill_id "
+                        "WHERE e.incident_id=? AND d.started>=? AND d.status='VERIFIED'",
+                        (identity, incident["last_seen"]),
+                    ).fetchone()
+                    is None
+                ):
+                    raise ValueError("verified recovery drill evidence required")
             if incident["closed"] is not None:
                 raise ValueError("incident is closed")
             # The column is selected from the fixed allowlist above.
@@ -203,6 +234,15 @@ class Operations:
                 self._with_policy(row)
                 for row in db.execute("SELECT * FROM incidents ORDER BY id DESC LIMIT 100")
             ]
+            for incident in incidents:
+                incident["recovery_drill_ids"] = [
+                    row[0]
+                    for row in db.execute(
+                        "SELECT drill_id FROM incident_recovery_evidence "
+                        "WHERE incident_id=? ORDER BY drill_id",
+                        (incident["id"],),
+                    )
+                ]
             events = [
                 self._with_policy(row)
                 for row in db.execute(

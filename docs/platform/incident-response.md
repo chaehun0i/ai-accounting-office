@@ -29,7 +29,7 @@ python -m app.operations_cli probe
 | DATABASE_UNAVAILABLE / SERVICE_UNREACHABLE | 프로세스·네트워크·DB 접속과 [서비스 준비 상태](service-readiness.md)를 확인한다. READY 점검으로 정상화를 확인한다. |
 | MIGRATION_MISMATCH / MIGRATION_UNAVAILABLE | 배포 코드의 Alembic head와 DB revision을 운영 환경에서 읽기 전용으로 비교한다. 승인된 배포 절차에 따라 조치한 뒤 READY를 확인한다. |
 | API_FAILURES | 60초 동안 실패가 3회 이상이면 열린다. 영향 경로의 집계와 요청 ID로 로그를 확인한다. READY와 장애 이후 성공 트래픽이 있고 최근 60초 동안 실패가 없을 때 복구 상태로 전환한다. 영향 업무의 실제 재검증은 운영자가 수행한다. |
-| RECOVERY_BACKUP / RECOVERY_VERIFY / RECOVERY_RESTORE | [일관 백업과 격리 복원](accounting-recovery.md)에 따라 같은 작업의 해시·경로·원천 정합성을 재검증한다. 동일 종류의 작업이 성공하면 장애 조건을 해제한다. |
+| RECOVERY_BACKUP / RECOVERY_VERIFY / RECOVERY_RESTORE / RECOVERY_DRILL | [일관 백업과 격리 복원](accounting-recovery.md)에 따라 같은 작업의 해시·경로·원천 정합성을 재검증한다. 동일 종류의 작업이 성공하면 장애 조건을 해제한다. 종료 전 장애 탐지 이후 시작된 검증 완료 훈련을 증빙으로 연결한다. |
 
 ```text
 python -m app.operations_cli ack INCIDENT_ID
@@ -39,7 +39,7 @@ python -m app.operations_cli status
 
 종료는 운영자 확인, 장애별 복구 신호와 새 READY 점검을 요구한다. 정상화 뒤 다시 실패하고 아직 미종료 상태면 기존 사건을 다시 열고 새 확인을 요구한다. 종료된 장애가 재발하면 새 사건에 기록한다. 시각은 UTC Unix time으로 저장한다. 운영자는 장애 ID, 영향 경로, 요청 ID, 수행한 검증과 교대 인계 내용을 승인된 조직의 운영 기록에 남긴다.
 
-이 도구의 범위는 서비스 관측과 사람의 장애 대응이다. 운영 PITR/WAL, 오프사이트 보존, 실제 RPO/RTO 실측, 월간 복원 훈련, 고객 Pilot 및 출시 승인과 별도로 관리한다.
+이 도구는 서비스 관측, 격리 복원 훈련 증빙 및 사람의 장애 대응을 기록한다. 운영 PITR/WAL, 오프사이트 보존, 실제 RPO/RTO 실측, 고객 Pilot 및 출시 승인은 별도로 관리한다.
 
 ## 집중 검증
 
