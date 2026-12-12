@@ -27,6 +27,12 @@ MANIFEST = "manifest.json"
 class RecoveryError(RuntimeError):
     """An operator-safe recovery failure."""
 
+    def __init__(
+        self, message: str, code: str = "RECOVERY_VALIDATION_REJECTED"
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+
 
 def database_url(container: str, database: str) -> URL:
     if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", database):
@@ -133,17 +139,24 @@ def validate_bundle(bundle: Path, manifest_sha: str) -> dict:
         not SHA.fullmatch(manifest_sha)
         or file_record(bundle / MANIFEST)["sha256"] != manifest_sha
     ):
-        raise RecoveryError("Manifest digest does not match the trusted receipt")
+        raise RecoveryError(
+            "Manifest digest does not match the trusted receipt", "RECEIPT_MISMATCH"
+        )
     data = json.loads((bundle / MANIFEST).read_text(encoding="utf-8"))
     if data["version"] != 1 or file_record(bundle / DUMP) != data["archive"]:
-        raise RecoveryError("Unsupported manifest or corrupted database archive")
+        raise RecoveryError(
+            "Unsupported manifest or corrupted database archive", "INVALID_ARCHIVE"
+        )
     if {entry.name for entry in bundle.iterdir()} != {DUMP, MANIFEST, "objects"}:
         raise RecoveryError("Unexpected bundle entries")
     if (bundle / "objects").resolve(strict=True) != bundle / "objects":
         raise RecoveryError("Unexpected object directory link")
     actual = storage_inventory(bundle / "objects")
     if actual != {key: value["sha256"] for key, value in data["files"].items()}:
-        raise RecoveryError("Bundle files are missing, changed or unreferenced")
+        raise RecoveryError(
+            "Bundle files are missing, changed or unreferenced",
+            "BUNDLE_OBJECT_MISMATCH",
+        )
     for key, expected in data["files"].items():
         if file_record(object_path(bundle / "objects", key)) != expected:
             raise RecoveryError("Bundle file metadata mismatch")
@@ -238,7 +251,10 @@ def restore(container: str, bundle: Path, receipt: str, output: Path) -> dict:
     try:
         with admin.connect() as connection:
             if cluster_id(connection) == data["source_cluster"]:
-                raise RecoveryError("Restore requires a separate PostgreSQL cluster")
+                raise RecoveryError(
+                    "Restore requires a separate PostgreSQL cluster",
+                    "SOURCE_CLUSTER_REJECTED",
+                )
         database = f"recovery_{uuid4().hex}"
         output.mkdir(mode=0o700)
         copy_objects(bundle.resolve() / "objects", output / "objects", data["files"])
