@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
+from app.core.recovery_drills import RecoveryDrills
 from tests.integration import test_equity_statement
 from tests.integration.test_intake_api import setup, upload
 
@@ -35,9 +36,9 @@ def test_recovery_drill(api_client, auth_service, tmp_path, db_engine):
     bundle = folder / "backup"
     restored = folder / "restored"
 
-    def run(*args, ok=True):
+    def run(*args, ok=True, script="accounting_recovery.py"):
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "accounting_recovery.py"), *map(str, args)],
+            [sys.executable, str(ROOT / "scripts" / script), *map(str, args)],
             capture_output=True,
             text=True,
             timeout=180,
@@ -118,6 +119,57 @@ def test_recovery_drill(api_client, auth_service, tmp_path, db_engine):
     assert (restored / "recovery-report.json").read_bytes() == original_report
     assert connection.scalar(text("SELECT count(*) FROM companies")) == report["companies"]
     print(json.dumps(report))
+
+    ops = folder / "operations.sqlite3"
+    isolated_root = folder / "managed"
+    isolated_root.mkdir()
+    store = RecoveryDrills(ops)
+
+    def managed(container, request, *extra, ok=True):
+        return run(
+            "--db",
+            ops,
+            "run",
+            "--request-id",
+            request,
+            "--container",
+            container,
+            "--bundle",
+            bundle,
+            "--manifest-sha256",
+            receipt["manifest_sha256"],
+            "--source-storage",
+            tmp_path,
+            "--isolated-root",
+            isolated_root,
+            *extra,
+            ok=ok,
+            script="accounting_recovery_drill.py",
+        )
+
+    before = (bundle / "manifest.json").read_bytes()
+    managed(source, uuid4(), ok=False)
+    failed = store.runs()[0]
+    assert failed["status"] == "FAILED"
+    assert failed["reason"] == "SOURCE_CLUSTER_REJECTED"
+    assert not list(isolated_root.iterdir())
+    incident = store.inspect()["incidents"][0]["id"]
+    key = uuid4()
+    verified = managed(target, key, "--retry-of", failed["id"])
+    assert verified["status"] == "VERIFIED"
+    assert verified["posted"] == report["posted_journals"]
+    assert verified["approvals"] == report["approved_set_events"]
+    assert verified["artifacts"] == report["report_artifacts"]
+    assert managed(target, key, "--retry-of", failed["id"]) == verified
+    store.handoff(incident, verified["id"])
+    store.respond(incident, "acknowledged")
+    store.probe("READY")
+    store.respond(incident, "closed")
+    assert store.readiness()["status"] == "DRILL_READY"
+    assert (bundle / "manifest.json").read_bytes() == before
+    assert local_object.read_bytes() == contents
+    assert connection.scalar(text("SELECT count(*) FROM companies")) == report["companies"]
+    print(json.dumps({"managed_duration_seconds": verified["duration"]}))
 
 
 def test_snapshot_excludes_later_storage_registration(
