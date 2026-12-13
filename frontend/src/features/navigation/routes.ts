@@ -14,6 +14,7 @@ export const officeRoutes = [
   { href: "/ledger", label: "총계정원장", group: "장부 조회", permission: "ledger.read" },
   { href: "/trial-balance", label: "합계잔액시산표", group: "장부 조회", permission: "ledger.read" },
   { href: "/closing", label: "월마감", group: "장부 조회", permission: "period.read" },
+  { href: "/accounting-pilot", label: "회계 Pilot", group: "장부 조회", permission: "financial_statement.read" },
   { href: "/financial-statements", label: "재무제표", group: "장부 조회", permission: "financial_statement.read" },
   { href: "/reports", label: "보고서 센터", group: "장부 조회", permission: "report.read" },
   { href: "/ai-team", label: "AI 회계팀", group: "장부 조회", permission: "period.read" },
