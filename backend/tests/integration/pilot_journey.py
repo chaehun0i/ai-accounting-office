@@ -60,7 +60,7 @@ def exercise_pilot(client, owner, writer, reviewer, period, report, connection):
     assert decision.status_code == 201 and decision.json()["status"] == "PASS", decision.text
     assert request(client, owner, path, review).status_code == 409
     other = client.get(path, headers={**owner, "X-Company-ID": str(uuid4())}, params=params)
-    assert other.status_code == 403
+    assert other.status_code == 404, other.text
     history = client.get(path, headers=owner, params=params).json()["events"]
     assert {event["status"] for event in history} == {"PASS", "BLOCKED", "REVIEW_REQUIRED"}
     assert next(event for event in history if event["status"] == "PASS")["artifact_digest"]
