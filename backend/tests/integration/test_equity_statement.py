@@ -902,6 +902,10 @@ def test_equity_rollforward_uses_prior_bs_and_current_is(
         connection,
         concurrent,
     )
+    if not concurrent:
+        from tests.integration.pilot_journey import exercise_pilot
+
+        exercise_pilot(api_client, owner, writer, review, march["id"], bundle_run, connection)
 
     with Session(connection, join_transaction_mode="create_savepoint") as session:
         with pytest.raises(ProgrammingError):
