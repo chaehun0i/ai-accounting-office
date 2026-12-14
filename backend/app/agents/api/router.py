@@ -13,10 +13,12 @@ from app.agents.runtime.service import AgentProposalPreview, AgentRuntime
 from app.contracts.errors import DatabaseUnavailable
 from app.identity.auth.api.dependencies import csrf
 from app.jobs.domain.runtime import EventRead, RunRead, StepRead
+from app.tax.contracts import PreparationEvent
 from app.tools.approved_reports import ApprovedReportInput, ApprovedSetInput
 from app.tools.comparatives import ComparisonInput
-from app.tools.contracts import Result
+from app.tools.contracts import Result, ToolContext
 from app.tools.reporting import ClosingData
+from app.tools.tax_preparation import TaxPackageInput, TaxValidation
 
 router = APIRouter(tags=["회계 제안 실행"])
 
@@ -185,4 +187,44 @@ def resume(
         run_id,
         payload.expected_version,
         HumanDecision(decision=payload.decision),
+    )
+
+
+@router.get("/agent/queries/tax-preparation", response_model=Result[TaxValidation])
+def validate_tax(
+    period_id: UUID, actor: Actor, company_id: CompanyScope, service: Service
+) -> Result[TaxValidation]:
+    return Result[TaxValidation].model_validate(
+        service.registry.execute(
+            "tax.preparation.validate",
+            {"period_id": str(period_id)},
+            ToolContext(actor, company_id),
+        ).model_dump()
+    )
+
+
+class ConfirmTaxPackage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    period_id: UUID
+    expected_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    format: Literal["CSV", "XLSX", "PDF"]
+    confirmed: Literal[True]
+
+
+@router.post(
+    "/agent/actions/tax-preparation-package",
+    response_model=Result[PreparationEvent],
+    dependencies=[Depends(csrf)],
+)
+def create_tax_package(
+    payload: ConfirmTaxPackage, actor: Actor, company_id: CompanyScope, key: Key, service: Service
+) -> Result[PreparationEvent]:
+    command = TaxPackageInput(**payload.model_dump(exclude={"confirmed"}), idempotency_key=key)
+    return Result[PreparationEvent].model_validate(
+        service.registry.execute(
+            "tax.preparation.package.create",
+            command.model_dump(mode="json"),
+            ToolContext(actor, company_id, human_confirmed=True),
+        ).model_dump()
     )

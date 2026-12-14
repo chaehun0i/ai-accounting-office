@@ -71,12 +71,15 @@ from app.reporting.financial_statements.infrastructure.unit_of_work import (
     ReportingSQLAlchemyUnitOfWork,
 )
 from app.storage.infrastructure.local import LocalObjectStorage
+from app.tax.handoff import TaxHandoff
 from app.tax.service import TaxService
 from app.tax.unit_of_work import TaxUnitOfWork
 from app.tools.accounting import build_registry
 from app.tools.approved_reports import definition as approved_report_tool
 from app.tools.comparatives import definition as comparative_tool
 from app.tools.registry import ToolRegistry
+from app.tools.tax_preparation import definition as tax_preparation_tool
+from app.tools.tax_preparation import package_definition as tax_package_tool
 
 
 @dataclass(frozen=True)
@@ -203,6 +206,9 @@ def create_services(settings: Settings) -> tuple[Engine, Services]:
     assert container.report_center is not None
     registry.register(approved_report_tool(container.report_center))
     registry.register(approved_report_tool(container.report_center, statement_set=True))
+    assert container.tax is not None
+    registry.register(tax_preparation_tool(container.tax))
+    registry.register(tax_package_tool(TaxHandoff(container.tax, container.report_center.storage)))
     audit = RuntimeAudit(lambda: RuntimeSQLAlchemyUnitOfWork(sessions))
     registry.record = audit.record_tool
     registry.started = audit.tool_started
