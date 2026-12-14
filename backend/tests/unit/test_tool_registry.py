@@ -82,3 +82,27 @@ def test_output_validation():
     registry.register(replace(definition(), handler=lambda c, p: WrongOutput()))
     with pytest.raises(ToolFailure):
         registry.execute("test.read", {}, context())
+
+
+def test_tax_package_tool_requires_human_confirmation():
+    from unittest.mock import Mock
+
+    from app.tax.handoff import TaxHandoff
+    from app.tools.tax_preparation import package_definition
+
+    handoff = Mock(spec=TaxHandoff)
+    registry = ToolRegistry(lambda c, permission: None)
+    registry.register(package_definition(handoff))
+    scope = context()
+    payload = {
+        "period_id": str(uuid4()),
+        "expected_digest": "1" * 64,
+        "format": "CSV",
+        "idempotency_key": "tax-package",
+    }
+    with pytest.raises(AuthorizationDenied):
+        registry.execute("tax.preparation.package.create", payload, scope)
+    handoff.record.assert_not_called()
+    for tool in ("tax.filing.submit", "tax.rule.activate", "payment.execute"):
+        with pytest.raises(AuthorizationDenied):
+            registry.execute(tool, {}, scope)

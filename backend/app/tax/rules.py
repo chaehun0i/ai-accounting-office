@@ -62,18 +62,35 @@ def prepare(
     ]
     source = {row.id: row for row in transactions}
     facts = vat if period.tax_type == "VAT" else withholding
+    for candidate in transactions:
+        if candidate.status == "DUPLICATE_REVIEW" and (
+            period.tax_type == "VAT" or candidate.direction == "OUTFLOW"
+        ):
+            checks.append(
+                Check(code="DUPLICATE_TRANSACTION", severity="BLOCK", source_id=candidate.id)
+            )
     for row in facts:
         transaction = source.get(row.transaction_id)
         if transaction is None or source_digest(transaction) != row.source_digest:
             checks.append(Check(code="TRANSACTION_STALE", severity="BLOCK", source_id=row.id))
+        if transaction is not None:
+            if transaction.status != "READY_FOR_ACCOUNTING":
+                checks.append(
+                    Check(code="TRANSACTION_UNCONFIRMED", severity="BLOCK", source_id=row.id)
+                )
+            expected = (
+                row.supply_amount + row.tax_amount if isinstance(row, Vat) else row.net_amount
+            )
+            if expected != transaction.amount:
+                checks.append(Check(code="AMOUNT_MISMATCH", severity="BLOCK", source_id=row.id))
         if row.evidence_id is None:
             checks.append(Check(code="EVIDENCE_MISSING", severity="BLOCK", source_id=row.id))
     if period.tax_type == "VAT":
         classified = {row.transaction_id for row in vat}
-        for transaction in transactions:
-            if transaction.status != "EXCLUDED" and transaction.id not in classified:
+        for candidate in transactions:
+            if candidate.status != "EXCLUDED" and candidate.id not in classified:
                 checks.append(
-                    Check(code="VAT_TREATMENT_MISSING", severity="BLOCK", source_id=transaction.id)
+                    Check(code="VAT_TREATMENT_MISSING", severity="BLOCK", source_id=candidate.id)
                 )
         for row in vat:
             if row.deductible_status == "REVIEW_REQUIRED":
@@ -103,11 +120,25 @@ def prepare(
         ),
         ZERO,
     )
+    package_blockers = {
+        "TRANSACTION_STALE",
+        "AMOUNT_MISMATCH",
+        "DUPLICATE_TRANSACTION",
+        "TRANSACTION_UNCONFIRMED",
+        "PROFILE_COMPLETE",
+    }
     return Preparation(
+        package_source_valid=bool(facts)
+        and not any(
+            check.severity == "BLOCK" and check.code in package_blockers for check in checks
+        ),
         period=period,
         profile_ids=tuple(p.id for p in profiles),
         vat_items=vat,
         withholding_items=withholding,
+        sales_supply=sum((r.supply_amount for r in vat if r.direction == "INFLOW"), ZERO),
+        purchase_supply=sum((r.supply_amount for r in vat if r.direction == "OUTFLOW"), ZERO),
+        purchase_tax=sum((r.tax_amount for r in vat if r.direction == "OUTFLOW"), ZERO),
         output_tax=output,
         deductible_input_tax=deductible,
         vat_balance=output - deductible,

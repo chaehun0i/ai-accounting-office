@@ -48,7 +48,11 @@ class ToolRegistry:
             raise ValueError("중복되거나 금지된 도구입니다.")
         approved_export = (
             definition.tool_code
-            in {"reports.export_approved_comparison", "reports.export_approved_set"}
+            in {
+                "reports.export_approved_comparison",
+                "reports.export_approved_set",
+                "tax.preparation.package.create",
+            }
             and definition.tool_class == "COMMAND"
             and definition.side_effect_level == "REPORT"
         )

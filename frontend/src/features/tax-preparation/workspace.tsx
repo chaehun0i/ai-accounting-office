@@ -1,0 +1,192 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { authenticatedRequest } from "@/features/auth/session";
+import type { Company } from "@/features/companies/selection-state";
+import { ApiError } from "@/shared/api";
+
+type TaxPeriod = { id: string; tax_type: "VAT" | "WITHHOLDING"; period_start: string; period_end: string };
+type Check = { code: string; severity: string; source_id: string | null };
+type Fact = { id: string; revision: number; transaction_id: string; evidence_id: string | null; source_digest: string };
+type Preparation = {
+  source_digest: string; status: string; package_source_valid: boolean; checks: Check[]; vat_items: Fact[]; withholding_items: Fact[];
+  sales_supply: string; purchase_supply: string; purchase_tax: string; output_tax: string; deductible_input_tax: string; net_payments: string; withholding_tax: string; local_tax: string;
+};
+type TaxEvent = { id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
+type Preview = { data: { source_digest: string; checks: Check[]; next_path: string; status: string } };
+type Format = "CSV" | "PDF" | "XLSX";
+
+const explain = (error: unknown) => error instanceof ApiError ? error.message : "세무 검토자료를 처리하지 못했습니다.";
+
+function PreparationPanel({ companyId, period, canReview, agent }: { companyId: string; period: TaxPeriod; canReview: boolean; agent: boolean }) {
+  const [source, setSource] = useState<Preparation | null>(null);
+  const [history, setHistory] = useState<TaxEvent[]>([]);
+  const [format, setFormat] = useState<Format>("XLSX");
+  const [error, setError] = useState("");
+  const [revision, refresh] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const retry = useRef<{ body: string; key: string } | null>(null);
+  const path = "/tax/periods/" + period.id + "/preparation";
+  useEffect(() => {
+    let active = true;
+    const headers = { "X-Company-ID": companyId };
+    Promise.all([
+      authenticatedRequest<Preparation>(path, { headers }),
+      authenticatedRequest<TaxEvent[]>(path + "/events", { headers }),
+    ]).then(([source, events]) => {
+      if (active) { setSource(source); setHistory(events); }
+    }).catch(error => { if (active) setError(explain(error)); });
+    return () => { active = false; };
+  }, [companyId, path, revision]);
+
+  const reviewed = history.some(event => !event.format && event.source_digest === source?.source_digest);
+  const packageBlocked = !source?.package_source_valid;
+
+  async function record(format: Format | null) {
+    if (!source || busy) return;
+    setBusy(true);
+    setError("");
+    const agentPackage = agent && format !== null;
+    const body = JSON.stringify({
+      expected_digest: source.source_digest, format,
+      ...(agentPackage ? { period_id: period.id, confirmed: true } : {}),
+    });
+    const command = retry.current?.body === body ? retry.current : { body, key: crypto.randomUUID() };
+    retry.current = command;
+    try {
+      await authenticatedRequest(agentPackage ? "/agent/actions/tax-preparation-package" : path + "/events", {
+        method: "POST", body,
+        headers: { "X-Company-ID": companyId, "Idempotency-Key": command.key },
+      });
+      retry.current = null;
+    } catch (error) {
+      setError(explain(error));
+    } finally {
+      setSource(null);
+      refresh(value => value + 1);
+      setBusy(false);
+    }
+  }
+
+  async function download(event: TaxEvent) {
+    setError("");
+    try {
+      const blob = await authenticatedRequest(
+        "/tax/preparation/packages/" + event.id + "/download",
+        { headers: { "X-Company-ID": companyId } }, response => response.blob(),
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "tax_review_" + event.id + "." + event.format?.toLowerCase();
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setError(explain(error));
+    }
+  }
+
+  return <section>
+    <button type="button" disabled={busy} onClick={() => {
+      setError(""); setSource(null); refresh(value => value + 1);
+    }}>원천 재검증</button>
+    {error && <p role="alert">{error}</p>}
+    {!source && !error && <p role="status">세무 원천을 확인하고 있습니다…</p>}
+    {source && <>
+      <p>{source.status} · 원천 digest <code>{source.source_digest}</code></p>
+      {period.tax_type === "VAT"
+        ? <p>매출 공급가액 {source.sales_supply} · 매출세액 {source.output_tax} · 매입 공급가액 {source.purchase_supply} · 매입세액 {source.purchase_tax} · 공제대상 매입세액 {source.deductible_input_tax}</p>
+        : <p>순지급 {source.net_payments} · 원천세 {source.withholding_tax} · 지방세 {source.local_tax}</p>}
+      <h3>검토 항목</h3>
+      <ul>{source.checks.map((check, index) => <li key={check.code + index}>
+        {check.severity} · {check.code}{check.source_id && <> · <code>{check.source_id}</code></>}
+      </li>)}</ul>
+      <Link href="/transactions">거래 및 증빙 확인</Link>
+      <details><summary>거래·증빙 근거</summary>
+        <ul>{[...source.vat_items, ...source.withholding_items].map(fact => <li key={fact.id}>
+          세무 원천 {fact.id} · revision {fact.revision} · 거래 {fact.transaction_id} · 증빙 {fact.evidence_id ?? "누락"}
+          <br /><code>{fact.source_digest}</code>
+        </li>)}</ul>
+      </details>
+      <p>{reviewed ? "현재 원천의 검토가 기록됐습니다." : "세무 검토자 권한으로 현재 검토 항목 확인을 기록하세요."}</p>
+      {!reviewed && canReview && <button type="button" disabled={busy} onClick={() => void record(null)}>검토 항목 확인 기록</button>}
+      <label>형식 <select value={format} onChange={event => setFormat(event.target.value as Format)}>
+        <option>XLSX</option><option>PDF</option><option>CSV</option>
+      </select></label>
+      <button type="button" disabled={busy || !reviewed || packageBlocked} onClick={() => void record(format)}>검토자료 생성</button>
+    </>}
+    <h3>검토 및 생성 이력</h3>
+    <ul>{history.map(event => <li key={event.id}>
+      {event.created_at} · {event.format ?? "검토 기록"} · {event.actor_id} · {event.source_digest === source?.source_digest ? "현재 원천" : "이전 또는 미확인 원천"}
+      {" · "}<code>{event.source_digest}</code>
+      {event.format && <><br />SHA-256 <code>{event.file_sha256}</code>{" "}
+        <button type="button" onClick={() => void download(event)}>다운로드</button></>}
+    </li>)}</ul>
+  </section>;
+}
+
+export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { company: Company; initialPeriod?: string; agent?: boolean }) {
+  const [periods, setPeriods] = useState<TaxPeriod[] | null>(null);
+  const [periodId, setPeriodId] = useState(initialPeriod);
+  const [question, setQuestion] = useState("");
+  const [preview, setPreview] = useState<{ periodId: string; result: Preview } | null>(null);
+  const [error, setError] = useState("");
+  const period = periods?.find(period => period.id === periodId);
+  const request = useRef(0);
+  const currentPreview = preview?.periodId === periodId ? preview.result : null;
+
+  useEffect(() => {
+    let active = true;
+    authenticatedRequest<TaxPeriod[]>("/tax/periods", { headers: { "X-Company-ID": company.id } })
+      .then(result => { if (active) setPeriods(result); })
+      .catch(error => { if (active) setError(explain(error)); });
+    return () => { active = false; };
+  }, [company.id]);
+
+  async function validate() {
+    if (!period) return;
+    const vat = /부가세|부가가치세|VAT/i.test(question);
+    const withholding = /원천세|지급자료/.test(question);
+    if ((vat && period.tax_type !== "VAT") || (withholding && period.tax_type !== "WITHHOLDING") ||
+        (!vat && !withholding && !/세무|검토자료/.test(question))) {
+      setError("선택한 기간의 세무 유형에 맞는 검토자료 요청을 입력하세요.");
+      return;
+    }
+    setError("");
+    setPreview(null);
+    const invocation = ++request.current;
+    try {
+      const result = await authenticatedRequest<Preview>(
+        "/agent/queries/tax-preparation?period_id=" + encodeURIComponent(period.id),
+        { headers: { "X-Company-ID": company.id } },
+      );
+      if (invocation === request.current) setPreview({ periodId: period.id, result });
+    } catch (error) {
+      setError(explain(error));
+    }
+  }
+
+  return <section>
+    <h2>세무 검토자료 준비</h2>
+    <p>세무신고용 확정 서식이 아닌 검토자료 · 선택한 기간과 기등록 원천을 사용합니다.</p>
+    {error && <p role="alert">{error}</p>}
+    {periods === null && !error && <p role="status">세무 기간을 불러오는 중…</p>}
+    {periods?.length === 0 && <p>등록된 세무 기간이 없습니다.</p>}
+    <label>세무 유형·기간 <select value={periodId} onChange={event => {
+      request.current += 1; setPeriodId(event.target.value); setPreview(null); setError("");
+    }}>
+      <option value="">기간 선택</option>
+      {periods?.map(period => <option key={period.id} value={period.id}>
+        {period.tax_type === "VAT" ? "부가세" : "원천세"} · {period.period_start} ~ {period.period_end}
+      </option>)}
+    </select></label>
+    {agent && <form onSubmit={event => { event.preventDefault(); void validate(); }}>
+      <label>세무자료 요청 <input maxLength={500} value={question} onChange={event => setQuestion(event.target.value)}
+        placeholder="선택 기간 부가세 자료 정리해 줘" /></label>
+      <button disabled={!period || !question.trim()}>검증 요청</button>
+    </form>}
+    {currentPreview && <p>{currentPreview.data.status} · 검토 항목 {currentPreview.data.checks.filter(check => check.severity !== "PASS").length}건 · <Link href={currentPreview.data.next_path}>세무 검토 화면</Link></p>}
+    {period && (!agent || currentPreview) && <PreparationPanel key={period.id} companyId={company.id} period={period} agent={agent} canReview={company.permissions.includes("tax.treatment.approve")} />}
+  </section>;
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { CompanyPage } from "@/features/navigation/office-shell";
@@ -7,7 +8,8 @@ import { ReportCenter } from "@/features/reporting/report-center";
 
 function JourneyPage() {
   const query = useSearchParams().toString();
-  return <CompanyPage href="/reports">{company => <ReportCenter key={`${company.id}:${query}`} company={company} query={query} />}</CompanyPage>;
+  return <CompanyPage href="/reports">{company => <><ReportCenter key={`${company.id}:${query}`} company={company} query={query} />
+    {company.permissions.includes("tax.read") && <Link href="/tax-preparation">세무 검토자료 생성·이력</Link>}</>}</CompanyPage>;
 }
 
 export default function Page() {

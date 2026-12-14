@@ -203,3 +203,37 @@ class TaxCommandModel(UUIDPrimaryKey, Base):
             "num_nonnulls(profile_id, period_id, vat_id, withholding_id) = 1", name="one_result"
         ),
     )
+
+
+class TaxPreparationEventModel(UUIDPrimaryKey, Base):
+    __tablename__ = "tax_preparation_events"
+
+    company_id: Mapped[UUID]
+    period_id: Mapped[UUID]
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    source_digest: Mapped[str] = mapped_column(String(64))
+    idempotency_key: Mapped[str] = mapped_column(String(100))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+    format: Mapped[str | None] = mapped_column(String(4))
+    storage_object_id: Mapped[UUID | None]
+    file_sha256: Mapped[str | None] = mapped_column(String(64))
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["company_id", "period_id"],
+            ["tax_periods.company_id", "tax_periods.id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "storage_object_id", "file_sha256"],
+            ["storage_objects.company_id", "storage_objects.id", "storage_objects.sha256"],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("company_id", "actor_id", "idempotency_key"),
+        CheckConstraint(
+            "(format IS NULL AND storage_object_id IS NULL AND file_sha256 IS NULL) OR "
+            "(format IS NOT NULL AND format IN ('CSV', 'XLSX', 'PDF') "
+            "AND storage_object_id IS NOT NULL AND file_sha256 IS NOT NULL)",
+            name="package_fields",
+        ),
+    )

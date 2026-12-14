@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from app.accounting.api.router import Actor, CompanyScope, Container
 from app.contracts.errors import DatabaseUnavailable
@@ -11,6 +11,8 @@ from app.tax.contracts import (
     Period,
     PeriodCreate,
     Preparation,
+    PreparationAction,
+    PreparationEvent,
     Profile,
     ProfileCreate,
     Vat,
@@ -18,6 +20,7 @@ from app.tax.contracts import (
     Withholding,
     WithholdingCreate,
 )
+from app.tax.handoff import TaxHandoff
 from app.tax.service import TaxService
 
 router = APIRouter(prefix="/tax", tags=["세무 신고자료 준비"])
@@ -92,3 +95,49 @@ def preparation(
     period_id: UUID, actor: Actor, company_id: CompanyScope, service: Service
 ) -> Preparation:
     return service.preparation(actor, company_id, period_id)
+
+
+def handoff(container: Container) -> TaxHandoff:
+    if container.report_center is None:
+        raise DatabaseUnavailable()
+    return TaxHandoff(tax(container), container.report_center.storage)
+
+
+Handoff = Annotated[TaxHandoff, Depends(handoff)]
+
+
+@router.get("/periods/{period_id}/preparation/events", response_model=tuple[PreparationEvent, ...])
+def events(
+    period_id: UUID, actor: Actor, company_id: CompanyScope, service: Handoff
+) -> tuple[PreparationEvent, ...]:
+    return service.history(actor, company_id, period_id)
+
+
+@router.post(
+    "/periods/{period_id}/preparation/events",
+    response_model=PreparationEvent,
+    status_code=201,
+    dependencies=[Depends(csrf)],
+)
+def record_event(
+    period_id: UUID,
+    payload: PreparationAction,
+    actor: Actor,
+    company_id: CompanyScope,
+    service: Handoff,
+    key: Key,
+) -> PreparationEvent:
+    return service.record(actor, company_id, period_id, payload, key)
+
+
+@router.get("/preparation/packages/{event_id}/download")
+def download(event_id: UUID, actor: Actor, company_id: CompanyScope, service: Handoff) -> Response:
+    content, mime, filename = service.download(actor, company_id, event_id)
+    return Response(
+        content,
+        media_type=mime,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
