@@ -6,6 +6,8 @@ import { AccountingQueryWorkspace } from "@/features/ai-team/accounting-query-wo
 import { askContextKey, parseAskContext } from "@/features/ai-team/context";
 import { CompanyPage } from "@/features/navigation/office-shell";
 
+import { TaxWorkspace } from "@/features/tax-preparation/workspace";
+
 export default function Page() {
   return <Suspense fallback={<p role="status">AI 회계팀을 불러오고 있습니다…</p>}><AIPage /></Suspense>;
 }
@@ -14,6 +16,7 @@ function AIPage() {
   const params = useSearchParams();
   const context = parseAskContext(params);
   return <CompanyPage href="/ai-team">{company =>
-    <AccountingQueryWorkspace key={askContextKey(company.id, context)} company={company} context={context} />
+    <><AccountingQueryWorkspace key={askContextKey(company.id, context)} company={company} context={context} />
+    {company.permissions.includes("tax.read") && <TaxWorkspace key={company.id} company={company} agent />}</>
   }</CompanyPage>;
 }
