@@ -128,6 +128,9 @@ class Preparation(Input):
     profile_ids: tuple[UUID, ...]
     vat_items: tuple[Vat, ...]
     withholding_items: tuple[Withholding, ...]
+    sales_supply: Decimal
+    purchase_supply: Decimal
+    purchase_tax: Decimal
     output_tax: Decimal
     deductible_input_tax: Decimal
     vat_balance: Decimal
@@ -138,3 +141,20 @@ class Preparation(Input):
     checks: tuple[Check, ...]
     status: Literal["NOT_STARTED", "NEEDS_REVIEW"]
     ready_to_file: Literal[False] = False
+
+    package_source_valid: bool
+
+
+class PreparationAction(Input):
+    expected_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    format: Literal["CSV", "XLSX", "PDF"] | None = None
+
+
+class PreparationEvent(Input):
+    id: UUID
+    actor_id: UUID
+    period_id: UUID
+    source_digest: str
+    created_at: datetime
+    format: str | None
+    file_sha256: str | None

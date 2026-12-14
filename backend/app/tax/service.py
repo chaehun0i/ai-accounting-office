@@ -277,17 +277,21 @@ class TaxService:
         with self.factory() as uow:
             require_company(uow, actor, company, "tax.read")
             uow.tax.lock(company)
-            period = uow.tax.get(TaxPeriodModel, company, period_id)
-            if period is None:
-                raise ResourceNotFound()
-            vat, withholding = uow.tax.facts(company)
-            return prepare(
-                Period.model_validate(period),
-                uow.tax.profiles(company),
-                vat,
-                withholding,
-                uow.tax.transactions(company, period.period_start, period.period_end),
-            )
+            return self.preparation_in(uow, company, period_id)
+
+    @staticmethod
+    def preparation_in(uow: TaxUnitOfWork, company: UUID, period_id: UUID) -> Preparation:
+        period = uow.tax.get(TaxPeriodModel, company, period_id)
+        if period is None:
+            raise ResourceNotFound()
+        vat, withholding = uow.tax.facts(company)
+        return prepare(
+            Period.model_validate(period),
+            uow.tax.profiles(company),
+            vat,
+            withholding,
+            uow.tax.transactions(company, period.period_start, period.period_end),
+        )
 
 
 from app.accounting.transactions.domain.entities import Transaction  # noqa: E402
