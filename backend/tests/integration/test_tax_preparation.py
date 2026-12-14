@@ -1,5 +1,6 @@
 """Tax preparation remains company-scoped and cannot become filing-ready without rules."""
 
+from hashlib import sha256
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
@@ -134,3 +135,88 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(api_client, au
     assert preparation.json()["vat_items"][0]["id"] == corrected.json()["id"]
     assert preparation.json()["output_tax"] == "10.0000"
     assert preparation.json()["ready_to_file"] is False
+
+    profile = api_client.post(
+        "/tax/profiles",
+        headers={**headers, "Idempotency-Key": "review-profile"},
+        json={
+            "taxpayer_type": "CORPORATION",
+            "tax_regime": "VAT_GENERAL",
+            "effective_from": "2026-01-01",
+            "source": "합성 사업자 자료",
+        },
+    )
+    assert profile.status_code == 201, profile.text
+    period_id = period.json()["id"]
+    base = f"/tax/periods/{period_id}/preparation"
+    events = f"{base}/events"
+    current = api_client.get(base, headers=headers).json()
+    assert current["package_source_valid"] is True
+    body = {"expected_digest": current["source_digest"]}
+    assert (
+        api_client.post(events, headers=headers, json={**body, "format": "CSV"}).status_code == 409
+    )
+
+    reviewer_email = "tax-reviewer@example.com"
+    invite = api_client.post(
+        f"/companies/{headers['X-Company-ID']}/invitations",
+        headers=headers,
+        json={"email": reviewer_email, "role_code": "TAX_REVIEWER"},
+    )
+    assert invite.status_code == 201, invite.text
+    registered = api_client.post(
+        "/auth/register",
+        json={"email": reviewer_email, "password": "StrongPassword!2026"},
+    )
+    assert registered.status_code == 201, registered.text
+    reviewer = {
+        "Authorization": f"Bearer {registered.json()['access_token']}",
+        "X-Company-ID": headers["X-Company-ID"],
+        "Idempotency-Key": "tax-review",
+    }
+    accepted = api_client.post(
+        f"/invitations/{invite.json()['invite_token']}/accept", headers=reviewer
+    )
+    assert accepted.status_code == 200, accepted.text
+    reviewed = api_client.post(events, headers=reviewer, json=body)
+    assert reviewed.status_code == 201, reviewed.text
+    assert api_client.post(events, headers=reviewer, json=body).json() == reviewed.json()
+    files = {}
+    for fmt, signature in (("CSV", b""), ("PDF", b"%PDF"), ("XLSX", b"PK")):
+        package_headers = {**headers, "Idempotency-Key": f"review-package-{fmt}"}
+        command = {**body, "format": fmt}
+        generated = api_client.post(events, headers=package_headers, json=command)
+        assert generated.status_code == 201, generated.text
+        assert (
+            api_client.post(events, headers=package_headers, json=command).json()
+            == generated.json()
+        )
+        event = generated.json()
+        download_path = f"/tax/preparation/packages/{event['id']}/download"
+        downloaded = api_client.get(download_path, headers=headers)
+        assert downloaded.status_code == 200, downloaded.text
+        assert downloaded.content.startswith(signature)
+        assert sha256(downloaded.content).hexdigest() == event["file_sha256"]
+        files[fmt] = download_path, downloaded.content
+    assert corrected.json()["id"].encode() in files["CSV"][1]
+    assert "세무신고용 확정 서식이 아닌 검토자료".encode() in files["CSV"][1]
+    assert len(api_client.get(events, headers=headers).json()) == 4
+
+    next_fact = api_client.post(
+        path,
+        headers={**headers, "Idempotency-Key": "new-source"},
+        json={**payload, "reason_code": "UPDATED"},
+    )
+    assert next_fact.status_code == 201, next_fact.text
+    stale = api_client.post(
+        events,
+        headers={**headers, "Idempotency-Key": "stale"},
+        json={**body, "format": "CSV"},
+    )
+    assert stale.status_code == 409, stale.text
+    download_path, content = files["CSV"]
+    assert api_client.get(download_path, headers=headers).content == content
+    assert (
+        api_client.get(download_path, headers={**headers, "X-Company-ID": str(uuid4())}).status_code
+        == 404
+    )
