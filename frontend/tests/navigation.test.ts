@@ -22,6 +22,11 @@ test("메뉴와 직접 URL 진입은 같은 서버 permission 계약을 사용�
   assert.ok(canVisit("/closing", ["period.read"]));
   assert.ok(canVisit("/financial-statements", ["financial_statement.read"]));
   assert.ok(canVisit("/ai-team", ["period.read"]));
+  assert.ok(canVisit("/ai-team", ["tax.read"]));
+  assert.ok(canVisit("/tax-preparation", ["tax.read"]));
+  assert.equal(canVisit("/closing", ["tax.read"]), false);
+  assert.equal(canVisit("/transactions", ["tax.read"]), false);
+  assert.equal(canVisit("/tax-preparation", ["period.read"]), false);
   assert.equal(canVisit("/ai-team", ["financial_statement.read"]), false);
   assert.equal(canVisit("/financial-statements", ["ledger.read"]), false);
   assert.equal(canVisit("/closing", ["ledger.read"]), false);

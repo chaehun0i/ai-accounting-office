@@ -22,6 +22,7 @@ export const officeRoutes = [
   { href: "/accounting", label: "설정 관리", group: "설정", permission: "account.read" },
 ] as const;
 export function canVisit(href: string, permissions: readonly string[]) {
+  if (href === "/ai-team" && permissions.includes("tax.read")) return true;
   const route = officeRoutes.find(route => route.href === href);
   return !!route && (route.permission === null || permissions.includes(route.permission));
 }
