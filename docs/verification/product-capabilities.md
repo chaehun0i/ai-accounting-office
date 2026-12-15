@@ -11,7 +11,7 @@
 | 전체 제표 세트 승인 | 다섯 원천 고정·독립 승인·Export, #142에서 월마감과 승인 세트 인계 | BS/IS GENERATED는 세트 승인과 구분. [계약](../accounting/statement-set-approval.md) |
 | 고정자산 | 정액법 Decimal 계산과 Domain entity | `assets/domain/`의 계산 규칙만 존재. 정책·대장 영속화, POSTED 취득 원천, 감가상각 제안→독립 승인→Posting, 처분/손상·GL 대사·화면 필요 |
 | 재고·선택 원가 | 기존 전표로 회계 표현 가능 | 품목·창고·수불·평가·실사·GL 대사 Subledger 미구현. 업종별 선택 Capability와 기본 회계 분리 |
-| 세무 | Profile·VAT/원천세 준비 V1 | `tax/rules.py`의 Rule/Form 미검증 차단 유지. 검증된 규칙·효력일·승인·후속 Profile·사용자 화면 필요. 제출 가능으로 표시하지 않음 |
+| 세무 | [프로필·기간·VAT 및 원천세 사실 등록, 검토·패키지·AI 실행 근거](../accounting/tax-preparation-handoff.md) | 지급 모집단, 공식 규칙·효력일과 신고 서식은 미검증. v0.2.7 기준 고정자산·AR/AP 예외·재고·원가 연계는 후속 범위 |
 | AR/AP 실무 예외 | 부분정산·대사 | 정산 취소·역분개 연계, 대손 및 후속 미배분금 적용 계약 보완. `finance/settlements/` |
 | Agent | Registry→Application 조회·초안·공동 검토·비교 검토·사람 확인 승인본 Export | 다른 변경성 Action, 상시 worker·취소·장애 복구 운영 필요. 기존 Tool 지원 범위와 구분 |
 | 계정·팀 | 인증·회사 격리·초대·RBAC. [PR #138](https://github.com/chaehun0i/ai-accounting-office/pull/138)에서 일반 구성원 역할 변경·회수·권한 확대 독립 승인·감사 이력 검증 | 계정 복구·이메일 검증·관리자 자체 변경·소유권 이전·회수된 멤버십 복구는 별도 범위. [팀 접근 관리 계약](../platform/identity-company.md#팀-접근-검토) |
