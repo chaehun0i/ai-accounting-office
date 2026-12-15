@@ -98,6 +98,14 @@ class WithholdingCreate(Input):
         return self
 
 
+class VatRequest(VatCreate):
+    expected_transaction_version: int | None = Field(default=None, ge=1)
+
+
+class WithholdingRequest(WithholdingCreate):
+    expected_transaction_version: int | None = Field(default=None, ge=1)
+
+
 class FactRead(Input):
     id: UUID
     revision: int
@@ -123,6 +131,17 @@ class Check(Input):
     source_id: UUID | None = None
 
 
+class TransactionSource(Input):
+    id: UUID
+    transaction_date: date
+    direction: str
+    status: str
+    amount: Decimal
+    version: int
+    evidence_id: UUID | None
+    counterparty_id: UUID | None
+
+
 class Preparation(Input):
     period: Period
     profile_ids: tuple[UUID, ...]
@@ -143,6 +162,7 @@ class Preparation(Input):
     ready_to_file: Literal[False] = False
 
     package_source_valid: bool
+    candidates: tuple[TransactionSource, ...] = ()
 
 
 class PreparationAction(Input):
@@ -158,3 +178,12 @@ class PreparationEvent(Input):
     created_at: datetime
     format: str | None
     file_sha256: str | None
+
+
+class ToolTrace(Input):
+    id: UUID
+    actor_id: UUID
+    source_digest: str
+    created_at: datetime
+    tool_code: str
+    package_id: UUID | None

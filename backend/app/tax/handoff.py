@@ -15,8 +15,16 @@ from app.identity.users.domain.entities import Principal
 from app.reporting.center.render import ReportDocument, render
 from app.storage.domain.contracts import ObjectStorage, StorageUnavailable
 from app.storage.infrastructure.models import StorageObjectModel
-from app.tax.contracts import Preparation, PreparationAction, PreparationEvent, Vat, Withholding
+from app.tax.contracts import (
+    Preparation,
+    PreparationAction,
+    PreparationEvent,
+    ToolTrace,
+    Vat,
+    Withholding,
+)
 from app.tax.models import TaxPreparationEventModel as Event
+from app.tax.models import TaxToolTraceModel
 from app.tax.service import TaxService
 
 
@@ -106,12 +114,39 @@ class TaxHandoff:
                 )
             )
 
+    def traces(self, actor: Principal, company: UUID, period: UUID) -> tuple[ToolTrace, ...]:
+        with self.tax.factory() as uow:
+            require_company(uow, actor, company, "tax.read")
+            return tuple(
+                ToolTrace.model_validate(row)
+                for row in uow.session.scalars(
+                    select(TaxToolTraceModel)
+                    .where(
+                        TaxToolTraceModel.company_id == company,
+                        TaxToolTraceModel.period_id == period,
+                    )
+                    .order_by(TaxToolTraceModel.created_at.desc(), TaxToolTraceModel.id.desc())
+                    .limit(100)
+                )
+            )
+
     def record(
-        self, actor: Principal, company: UUID, period: UUID, payload: PreparationAction, key: str
+        self,
+        actor: Principal,
+        company: UUID,
+        period: UUID,
+        payload: PreparationAction,
+        key: str,
+        *,
+        via_agent: bool = False,
     ) -> PreparationEvent:
         if not key.strip() or len(key) > 100:
             raise InvalidInput()
         fingerprint = digest((str(period), payload.model_dump(mode="json")))
+        if via_agent:
+            if payload.format is None:
+                raise InvalidInput()
+            fingerprint = digest(("tax.preparation.package.create", fingerprint))
         storage_key = None
         try:
             with self.tax.factory() as uow:
@@ -193,7 +228,21 @@ class TaxHandoff:
                     )
                     event.storage_object_id = stored.id
                     event.file_sha256 = checksum
-                return PreparationEvent.model_validate(uow.tax.add(event))
+                uow.tax.add(event)
+                if via_agent:
+                    uow.tax.add(
+                        TaxToolTraceModel(
+                            id=uuid4(),
+                            company_id=company,
+                            period_id=period,
+                            actor_id=actor.user_id,
+                            source_digest=event.source_digest,
+                            created_at=now,
+                            package_id=event.id,
+                            tool_code="tax.preparation.package.create",
+                        )
+                    )
+                return PreparationEvent.model_validate(event)
         except Exception:
             if storage_key is not None:
                 self.storage.delete(company, storage_key)

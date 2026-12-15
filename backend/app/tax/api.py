@@ -15,10 +15,11 @@ from app.tax.contracts import (
     PreparationEvent,
     Profile,
     ProfileCreate,
+    ToolTrace,
     Vat,
-    VatCreate,
+    VatRequest,
     Withholding,
-    WithholdingCreate,
+    WithholdingRequest,
 )
 from app.tax.handoff import TaxHandoff
 from app.tax.service import TaxService
@@ -64,7 +65,7 @@ def period(
 )
 def vat(
     period_id: UUID,
-    payload: VatCreate,
+    payload: VatRequest,
     actor: Actor,
     company_id: CompanyScope,
     service: Service,
@@ -81,7 +82,7 @@ def vat(
 )
 def withholding(
     period_id: UUID,
-    payload: WithholdingCreate,
+    payload: WithholdingRequest,
     actor: Actor,
     company_id: CompanyScope,
     service: Service,
@@ -104,6 +105,13 @@ def handoff(container: Container) -> TaxHandoff:
 
 
 Handoff = Annotated[TaxHandoff, Depends(handoff)]
+
+
+@router.get("/periods/{period_id}/preparation/traces")
+def traces(
+    period_id: UUID, actor: Actor, company_id: CompanyScope, service: Handoff
+) -> tuple[ToolTrace, ...]:
+    return service.traces(actor, company_id, period_id)
 
 
 @router.get("/periods/{period_id}/preparation/events", response_model=tuple[PreparationEvent, ...])
