@@ -1,3 +1,4 @@
+# 거래 원천과 변경 버전을 같은 작업 단위에서 관리하는 계약이다.
 from datetime import date
 from typing import Protocol
 from uuid import UUID

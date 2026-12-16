@@ -1,4 +1,4 @@
-"""Store tax preparation reviews and immutable package references."""
+"""세무자료 검토 기록과 생성된 패키지의 원천을 보존한다."""
 
 import sqlalchemy as sa
 from alembic import op

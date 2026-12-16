@@ -1,3 +1,4 @@
+# 세무 프로필과 적용 기간을 원거래별 세무 사실 및 검토 이력에 연결한다.
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID

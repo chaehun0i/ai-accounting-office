@@ -1,3 +1,4 @@
+# 회사 생성에 필요한 기본값과 변경 요청에서 허용할 필드를 구분한다.
 from datetime import date, datetime
 from typing import Literal
 from uuid import UUID

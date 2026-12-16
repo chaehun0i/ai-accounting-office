@@ -1,3 +1,4 @@
+# 거래처가 참조할 수 있는 결제 조건을 조회하고 저장하는 계약이다.
 from typing import Protocol
 from uuid import UUID
 

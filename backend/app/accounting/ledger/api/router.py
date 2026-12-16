@@ -1,3 +1,4 @@
+# 원장과 시산표 요청을 회사·기간 범위로 제한해 조회 서비스에 전달한다.
 from dataclasses import asdict
 from datetime import date
 from decimal import Decimal

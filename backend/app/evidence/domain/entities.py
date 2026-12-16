@@ -1,3 +1,4 @@
+# 증빙의 업무 식별자와 실제 저장 파일의 참조를 구분한다.
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID

@@ -1,4 +1,4 @@
-"""Relational disclosure registry and immutable generated facts."""
+"""주석 항목과 생성 시점에 확정된 사실을 관계형 테이블에 저장한다."""
 
 from datetime import date, datetime
 from decimal import Decimal

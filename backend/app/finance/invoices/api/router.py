@@ -1,3 +1,4 @@
+# 매출·매입 문서의 입력값을 업무 서비스로 전달하고 확정 결과를 응답으로 변환한다.
 from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated

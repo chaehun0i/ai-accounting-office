@@ -94,8 +94,8 @@ def build_accounting_question(
     graph = StateGraph(AccountingQuestionState)
 
     def route(state: AccountingQuestionState, current: ToolContext) -> dict[str, Any]:
-        # The report line code in a contextual draft identifies a known taxonomy line,
-        # not an amount or an authorization source. The Tool checks company access.
+        # 질문 초안의 제표 항목 코드는 분류 체계의 항목만 식별한다.
+        # 금액이나 접근 권한의 근거로 쓰지 않으며 회사 권한은 도구가 확인한다.
         contextual = contextual_report_line(state["question"])
         if contextual:
             return {"route": {"capability": contextual[0], "line_code": contextual[1]}}

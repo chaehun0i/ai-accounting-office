@@ -1,4 +1,4 @@
-"""tax_preparation
+"""세무 프로필과 기간별 세무 검토 원천을 저장한다.
 
 리비전: 028_tax_preparation
 이전 리비전: 027_cash_flow_snapshots

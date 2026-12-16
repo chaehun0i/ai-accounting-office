@@ -1,3 +1,4 @@
+# 회계 기초 설정 초기화와 개별 설정 변경에 필요한 입력값을 구분한다.
 from datetime import date, datetime
 from typing import Literal
 from uuid import UUID

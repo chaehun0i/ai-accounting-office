@@ -11,5 +11,5 @@ def digest(value: object) -> str:
 
 
 def value_digest(value: object) -> str:
-    """Normalize typed values while preserving existing fingerprints."""
+    """기존 요청 지문과 호환되도록 자료형별 값을 정규화한다."""
     return digest(json.loads(json.dumps(value, default=str)))

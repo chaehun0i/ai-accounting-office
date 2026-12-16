@@ -1,3 +1,4 @@
+# 회사별 증빙과 저장된 원본 파일을 연결해 출처를 보존한다.
 from datetime import datetime
 from uuid import UUID, uuid4
 

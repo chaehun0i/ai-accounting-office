@@ -1,3 +1,4 @@
+# 제표 원천을 읽고 확정본을 저장하는 동안 같은 세션을 사용한다.
 from typing import Self
 
 from app.closing.infrastructure.unit_of_work import ClosingSQLAlchemyUnitOfWork

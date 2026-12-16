@@ -1,3 +1,4 @@
+# 전표 단위의 상태와 개별 분개 행의 계정·차변·대변 정보를 분리한다.
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal

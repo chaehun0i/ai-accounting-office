@@ -1,4 +1,4 @@
-"""Company-scoped mapping queries and immutable change requests."""
+"""회사별 매핑을 조회하고 변경 요청 당시의 내용을 보존한다."""
 
 import hashlib
 import re

@@ -1,3 +1,4 @@
+# 관리 항목을 새로 정의할 때와 기존 정의를 수정할 때 허용하는 필드를 나눈다.
 from datetime import date, datetime
 from typing import Literal
 from uuid import UUID

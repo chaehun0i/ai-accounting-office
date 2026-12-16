@@ -1,3 +1,4 @@
+# 거래처와 결제 조건을 변경할 때 회사 권한과 참조 관계를 확인한다.
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date

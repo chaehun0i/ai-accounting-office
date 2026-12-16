@@ -1,3 +1,4 @@
+# 거래처 유형과 지급 기한 산정 규칙을 공통 기준으로 관리한다.
 import re
 import unicodedata
 from datetime import date, timedelta

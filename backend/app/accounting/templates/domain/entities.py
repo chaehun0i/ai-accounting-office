@@ -1,3 +1,4 @@
+# 초기 설정에 사용할 표준 계정과목 서식과 서식에 속한 계정을 구분한다.
 from dataclasses import dataclass
 from datetime import date
 from uuid import UUID

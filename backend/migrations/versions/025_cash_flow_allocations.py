@@ -1,4 +1,4 @@
-"""Evidence-backed allocation of complex cash journal legs.
+"""복합 현금 전표를 증빙에 따라 배분할 수 있도록 한다.
 
 Revision ID: 025_cash_flow_allocations
 Revises: 024_cash_flow_foundation

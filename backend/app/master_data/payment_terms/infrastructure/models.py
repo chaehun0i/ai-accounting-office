@@ -1,3 +1,4 @@
+# 회사별 결제 조건과 기한 계산에 필요한 기준값을 저장한다.
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint, text

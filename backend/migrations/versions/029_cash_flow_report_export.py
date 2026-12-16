@@ -1,4 +1,4 @@
-"""Allow immutable cash flow snapshots in the existing report run lifecycle.
+"""기존 보고서 생성 경로에 현금흐름표 확정본을 연결한다.
 
 Revision ID: 029_cash_flow_report_export
 Revises: 028_tax_preparation

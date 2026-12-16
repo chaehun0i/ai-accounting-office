@@ -1,4 +1,4 @@
-"""Store report artifact metadata with company-scoped source linkage.
+"""회사별 보고서 산출물의 파일 정보와 참조를 저장한다.
 
 Revision ID: 023_report_artifacts
 Revises: 022_report_generation_runs

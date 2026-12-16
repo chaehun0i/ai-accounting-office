@@ -1,4 +1,4 @@
-"""Deterministic disclosure facts pinned to the current closed statement set."""
+"""현재 마감 제표 묶음에 연결된 원천에서 주석 값을 산출한다."""
 
 from collections.abc import Callable
 from datetime import date
@@ -744,7 +744,7 @@ class DisclosureService:
                     )
                 for row in source_rows:
                     journal_line_ids.add(row.journal_line_id)
-                # Journal identity is resolved from the company scoped line relation.
+                # 같은 회사의 전표 행 연결을 따라 원전표를 식별한다.
                 from app.accounting.journals.infrastructure.models import JournalLineModel
 
                 lines = list(

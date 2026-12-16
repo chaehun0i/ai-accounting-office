@@ -1,4 +1,4 @@
-"""Read and respond to incidents using the operating system's file access policy."""
+"""운영체제의 파일 접근 권한에 따라 장애를 조회하고 대응 내역을 기록한다."""
 
 import argparse
 import json

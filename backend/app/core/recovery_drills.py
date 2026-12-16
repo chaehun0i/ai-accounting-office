@@ -1,4 +1,4 @@
-"""Monthly recovery drill evidence stored in the operator-only operations database."""
+"""운영자 전용 데이터베이스에 월간 복구 훈련의 검증 근거를 남긴다."""
 
 import re
 from datetime import UTC, datetime

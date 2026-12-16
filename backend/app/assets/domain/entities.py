@@ -1,3 +1,4 @@
+# 상각 정책과 개별 자산의 취득 조건을 분리해 같은 기준으로 계산할 수 있게 한다.
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal

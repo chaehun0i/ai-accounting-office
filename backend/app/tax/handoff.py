@@ -1,3 +1,4 @@
+# 세무사 전달 자료에 검토한 원천과 근거를 포함해 생성 시점의 값을 추적한다.
 from datetime import datetime
 from hashlib import sha256
 from uuid import UUID, uuid4
@@ -166,8 +167,10 @@ class TaxHandoff:
                         raise StateConflict()
                     return PreparationEvent.model_validate(old)
                 source = self.tax.preparation_in(uow, company, period)
+                # 검토 후 원천이 바뀌면 같은 기간이라도 이전 검토를 새 자료에 적용할 수 없다.
                 if source.source_digest != payload.expected_digest:
                     raise StateConflict()
+                # 출력 형식이 없으면 독립 검토 요청이다. 원천 작성자의 자기 검토는 차단한다.
                 if payload.format is None and any(
                     fact.created_by == actor.user_id
                     for fact in (*source.vat_items, *source.withholding_items)
@@ -258,6 +261,7 @@ class TaxHandoff:
             if stored is None or stored.status != "AVAILABLE":
                 raise ResourceNotFound()
             data = self.storage.read(company, stored.storage_key)
+            # 현재 원천으로 다시 만들지 않고 생성 당시 파일의 길이와 해시를 대조한다.
             if len(data) != stored.size_bytes or sha256(data).hexdigest() != event.file_sha256:
                 raise StorageUnavailable()
             return data, stored.content_type, stored.original_filename

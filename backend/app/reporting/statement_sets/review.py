@@ -1,4 +1,4 @@
-"""Append-only human review of immutable five-statement revisions."""
+"""다섯 제표의 특정 버전에 대한 사람의 검토 이력을 추가한다."""
 
 import re
 from uuid import UUID, uuid4
@@ -153,6 +153,7 @@ class StatementSetReviewService:
                 if replay.fingerprint != fingerprint:
                     raise StateConflict()
                 return _row(replay)
+            # 성공한 요청의 재시도를 먼저 처리해야 이미 증가한 버전 때문에 거절되지 않는다.
             previous = latest_review(uow, company, identifier)
             if expected_version != (previous.version if previous else 0):
                 raise VersionConflict()
@@ -164,6 +165,7 @@ class StatementSetReviewService:
                 if previous is None or previous.status != "REVIEW_REQUESTED":
                     raise StateConflict()
                 requester = previous.requested_by
+                # 요청자와 세트 생성자가 달라도 두 사람 모두 독립 검토자가 될 수 없다.
                 if actor.user_id in {requester, statement.generated_by}:
                     raise StateConflict()
             if not self._current(uow, statement):

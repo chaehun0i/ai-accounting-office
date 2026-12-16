@@ -1,3 +1,4 @@
+# 원장과 시산표가 같은 회계 원천을 사용하도록 조회 범위와 권한을 확인한다.
 from collections.abc import Callable
 from datetime import date
 from typing import Protocol

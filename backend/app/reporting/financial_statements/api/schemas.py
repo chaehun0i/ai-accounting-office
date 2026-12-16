@@ -1,3 +1,4 @@
+# 재무제표 생성 요청의 입력과 확정 후 조회할 항목을 구분한다.
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal

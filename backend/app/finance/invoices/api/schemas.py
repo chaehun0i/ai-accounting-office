@@ -1,3 +1,4 @@
+# 문서 공통 정보와 개별 품목 행의 입력 조건을 나눠 검사한다.
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal

@@ -1,3 +1,4 @@
+# 조회 대상 회사에 해당하는 회계 설정만 불러오고 변경 사항을 반영한다.
 from dataclasses import asdict
 from uuid import UUID
 

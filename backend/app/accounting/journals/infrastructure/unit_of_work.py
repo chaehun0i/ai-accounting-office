@@ -1,3 +1,4 @@
+# 전표와 관련 회계 원천을 같은 세션에서 처리해 실패 시 함께 되돌린다.
 from typing import Self
 from uuid import UUID
 

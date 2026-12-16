@@ -1,3 +1,4 @@
+# 회사의 원장과 보고서에 적용할 회계 설정을 회사별로 저장한다.
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, ForeignKey, SmallInteger, String

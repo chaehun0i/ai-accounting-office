@@ -1,3 +1,4 @@
+# 거래처의 식별 정보와 거래에 사용할 기본 조건을 표현한다.
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID, uuid4

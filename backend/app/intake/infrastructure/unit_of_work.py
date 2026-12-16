@@ -1,3 +1,4 @@
+# 가져오기 상태와 행별 처리 결과를 같은 트랜잭션 안에서 변경한다.
 from typing import Self
 
 from app.companies.infrastructure.unit_of_work import CompanySQLAlchemyUnitOfWork

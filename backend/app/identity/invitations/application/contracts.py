@@ -1,3 +1,4 @@
+# 초대 대상 회사와 수락 상태를 추적하는 데 필요한 저장소 계약이다.
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol

@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""Equity classification, verified events and immutable SCE."""
+"""자본 분류와 검증된 변동 사건을 자본변동표 확정본에 연결한다."""
 
 from alembic import op
 

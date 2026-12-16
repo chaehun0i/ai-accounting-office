@@ -1,4 +1,4 @@
-"""Append-only relational CF snapshots; every source FK retains company scope."""
+"""현금흐름표는 새 확정본만 추가하고 원천 외래 키에 회사 범위를 유지한다."""
 
 from datetime import date, datetime
 from decimal import Decimal

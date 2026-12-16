@@ -1,4 +1,4 @@
-"""Company-scoped comparative financial statement endpoints."""
+"""회사별 비교재무제표의 생성과 검토 요청을 처리한다."""
 
 from decimal import Decimal
 from typing import Annotated, Literal

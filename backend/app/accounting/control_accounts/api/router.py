@@ -1,3 +1,4 @@
+# 현재 통제계정 연결을 조회하고 변경이 필요한 경우 검토할 요청을 접수한다.
 from typing import Annotated
 from uuid import UUID
 

@@ -1,4 +1,4 @@
-"""Company-scoped read model over immutable financial statement sets."""
+"""회사별 재무제표 확정본에서 산출한 지표를 조회한다."""
 
 from datetime import datetime
 from decimal import Decimal

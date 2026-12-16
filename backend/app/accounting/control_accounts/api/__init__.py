@@ -1,1 +1,1 @@
-"""Control account HTTP API."""
+"""회사의 통제계정 설정과 변경 요청을 처리하는 API다."""

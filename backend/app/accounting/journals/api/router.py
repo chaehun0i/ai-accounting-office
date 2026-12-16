@@ -1,3 +1,4 @@
+# 전표 조회와 상태 변경을 구분하고 사용자와 회사 정보를 전표 서비스에 전달한다.
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from typing import Annotated

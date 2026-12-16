@@ -1,4 +1,4 @@
-"""Relational report runs; source and output are immutable references."""
+"""보고서 생성 작업이 참조하는 원천과 산출물을 변경 없이 보존한다."""
 
 from datetime import date, datetime
 from uuid import UUID

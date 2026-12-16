@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""Add relational disclosure registry, source facts and review audit."""
+"""주석 항목과 생성에 사용한 원천 근거를 저장한다."""
 
 from collections.abc import Sequence
 from datetime import date

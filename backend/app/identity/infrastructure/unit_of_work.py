@@ -1,3 +1,4 @@
+# 인증 상태와 보안 이력 변경이 함께 확정되도록 세션을 공유한다.
 from datetime import datetime
 from typing import Self
 

@@ -1,3 +1,4 @@
+# 승인 대상과 결정 주체를 연결해 요청과 결정의 책임을 추적한다.
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID

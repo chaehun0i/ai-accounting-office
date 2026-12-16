@@ -1,3 +1,4 @@
+# 한 거래처에 여러 업무 역할과 담당자 정보를 연결할 수 있게 한다.
 from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID, uuid4

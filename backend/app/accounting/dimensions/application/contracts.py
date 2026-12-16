@@ -1,3 +1,4 @@
+# 관리 항목 정의와 소속 값을 같은 작업 단위에서 조회하는 계약이다.
 from __future__ import annotations
 
 from typing import Protocol

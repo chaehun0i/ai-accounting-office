@@ -1,4 +1,4 @@
-"""Company COA change history.
+"""회사 계정과목표 변경 이력을 보존한다.
 
 Revision ID: 019_account_changes
 Revises: 018_report_period_policy

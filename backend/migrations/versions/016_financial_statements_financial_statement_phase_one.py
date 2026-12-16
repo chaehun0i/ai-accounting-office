@@ -1,4 +1,4 @@
-"""financial statement phase one
+"""재무제표 기본 원천과 제표 행을 저장한다.
 
 리비전: 016_financial_statements
 이전 리비전: 015_period_closing

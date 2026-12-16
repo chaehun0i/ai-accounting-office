@@ -1,3 +1,4 @@
+# 날짜가 속한 회계기간을 회사 범위 안에서 찾고 상태 변경에 필요한 행을 조회한다.
 from dataclasses import asdict
 from typing import Any, cast
 from uuid import UUID

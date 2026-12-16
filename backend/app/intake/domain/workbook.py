@@ -1,3 +1,4 @@
+# 엑셀의 시트와 행 구조를 보존해 검증 오류를 원본 위치로 연결한다.
 from dataclasses import dataclass
 
 

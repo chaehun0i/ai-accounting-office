@@ -1,3 +1,4 @@
+# 파일을 읽을 수 없는 경우와 검토 후 원천이 바뀐 경우를 구분한다.
 from app.contracts.errors import ApplicationError
 
 

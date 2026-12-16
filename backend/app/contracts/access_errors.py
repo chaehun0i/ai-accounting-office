@@ -1,3 +1,4 @@
+# 인증이 필요한 경우와 인증 후 권한이 부족한 경우를 별도 오류로 전달한다.
 from app.contracts.errors import ApplicationError
 
 

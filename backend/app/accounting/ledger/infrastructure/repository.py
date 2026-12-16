@@ -1,3 +1,4 @@
+# 기표 전표의 분개 행에서 계정별 원장과 시산표에 필요한 잔액을 읽는다.
 from datetime import date
 from uuid import UUID
 

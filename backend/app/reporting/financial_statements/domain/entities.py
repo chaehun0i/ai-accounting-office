@@ -1,3 +1,4 @@
+# 재무제표 묶음과 개별 표시 행을 분리해 금액의 원천을 추적한다.
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal

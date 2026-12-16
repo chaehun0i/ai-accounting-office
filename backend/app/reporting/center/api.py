@@ -1,4 +1,4 @@
-"""Report catalog and generation run commands/queries."""
+"""보고서 목록을 조회하고 생성 작업을 요청하거나 결과를 확인한다."""
 
 from dataclasses import asdict
 from datetime import date, datetime

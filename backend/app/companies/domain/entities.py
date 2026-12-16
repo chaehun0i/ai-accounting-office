@@ -1,3 +1,4 @@
+# 회사의 기본 정보와 특정 사용자가 그 회사에서 갖는 구성원 자격을 분리한다.
 from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID

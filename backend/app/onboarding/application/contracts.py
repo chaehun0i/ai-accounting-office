@@ -1,3 +1,4 @@
+# 온보딩 작업과 가져오기 원천을 연결해 조회하는 계약이다.
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID

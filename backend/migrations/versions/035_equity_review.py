@@ -1,4 +1,4 @@
-"""Append-only independent review for SCE snapshots."""
+"""자본변동표 확정본에 독립 검토 이력을 추가한다."""
 
 import sqlalchemy as sa
 from alembic import op

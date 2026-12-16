@@ -1,3 +1,4 @@
+# 회계 설정과 계정과목, 회계기간 초기화를 하나의 트랜잭션 경계로 묶는다.
 from typing import Self
 
 from app.accounting.accounts.infrastructure.repository import AccountRepository

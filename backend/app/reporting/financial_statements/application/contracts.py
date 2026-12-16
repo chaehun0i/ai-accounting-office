@@ -1,3 +1,4 @@
+# 제표 원천과 생성된 확정본을 같은 작업에서 다루는 저장소 계약이다.
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol

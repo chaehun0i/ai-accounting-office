@@ -1,4 +1,4 @@
-"""Add SCE to the existing Report Center catalog constraint."""
+"""기존 보고서 목록에 자본변동표를 추가한다."""
 
 from collections.abc import Sequence
 

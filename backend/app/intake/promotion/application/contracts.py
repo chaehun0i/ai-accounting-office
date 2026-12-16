@@ -1,3 +1,4 @@
+# 확정한 가져오기 행을 원천 거래와 연결하고 이중 처리를 확인하는 계약이다.
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID

@@ -1,3 +1,4 @@
+# 승인 대상의 버전과 반려 시 남길 사유를 구분한다.
 from datetime import datetime
 from uuid import UUID
 

@@ -1,3 +1,4 @@
+# 증빙과 저장 파일의 연결을 확인하는 데 필요한 회사별 조회 계약이다.
 from typing import Protocol
 from uuid import UUID
 

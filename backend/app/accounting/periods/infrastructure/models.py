@@ -1,3 +1,4 @@
+# 회사별 회계기간과 그 기간의 마감 상태를 저장한다.
 from datetime import date, datetime
 from uuid import UUID
 

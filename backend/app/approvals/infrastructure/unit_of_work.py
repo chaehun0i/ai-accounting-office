@@ -1,3 +1,4 @@
+# 승인 결정과 그에 따른 회계 변경이 함께 확정되거나 함께 취소되도록 한다.
 from typing import Self
 
 from app.accounting.journals.infrastructure.unit_of_work import JournalSQLAlchemyUnitOfWork

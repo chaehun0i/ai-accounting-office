@@ -1,4 +1,4 @@
-"""Company-period Pilot evidence over existing accounting sources."""
+"""기존 회계 원천을 참조해 회사와 기간별 시범 운영의 검증 근거를 기록한다."""
 
 from __future__ import annotations
 

@@ -1,3 +1,4 @@
+# 저장된 파일의 식별 정보와 회사별 소유 범위를 관리한다.
 from datetime import datetime
 from uuid import UUID, uuid4
 

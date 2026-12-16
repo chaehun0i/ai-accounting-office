@@ -1,3 +1,4 @@
+# 원천 해시와 프로필 적용 범위를 검증해 검토자료의 현재성을 판정한다.
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -101,7 +102,7 @@ def prepare(
             checks.append(Check(code="VAT_REGIME_REQUIRES_RULE", severity="BLOCK"))
     else:
         checks.append(Check(code="PAYMENT_COMPLETENESS_UNVERIFIED", severity="BLOCK"))
-    # User-supplied references are provenance, never proof of statutory rule verification.
+    # 사용자가 입력한 참조는 출처 기록이며 법령 검증을 통과했다는 근거가 아니다.
     checks.extend(
         Check(code=code, severity="BLOCK")
         for code in (

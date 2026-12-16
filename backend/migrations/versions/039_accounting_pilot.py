@@ -1,4 +1,4 @@
-"""Record immutable company-period Pilot checks and independent handoffs."""
+"""회사와 기간별 시범 운영의 검사 결과와 검토 이력을 보존한다."""
 
 import sqlalchemy as sa
 from alembic import op

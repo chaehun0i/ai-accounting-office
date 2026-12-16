@@ -1,3 +1,4 @@
+# 계정의 식별자와 표시 코드, 계정 분류를 구분해 회사별 계정과목을 표현한다.
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID, uuid4

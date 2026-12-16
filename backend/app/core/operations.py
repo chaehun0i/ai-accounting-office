@@ -1,4 +1,4 @@
-"""Operational state in a local SQLite file, outside the accounting database."""
+"""회계 데이터베이스와 분리한 로컬 SQLite 파일에 운영 상태를 기록한다."""
 
 import json
 import logging
@@ -154,7 +154,7 @@ class Operations:
             if result.rowcount == 0:
                 return
             for code in READINESS:
-                # A failed probe can establish a fault, only READY establishes recovery.
+                # 점검 실패로 장애를 감지할 수 있지만 복구 확인에는 READY가 필요하다.
                 if code == reason or reason == "READY":
                     self._signal(db, code, code == reason, now, request_id)
             if reason == "READY":
@@ -219,7 +219,7 @@ class Operations:
                     raise ValueError("verified recovery drill evidence required")
             if incident["closed"] is not None:
                 raise ValueError("incident is closed")
-            # The column is selected from the fixed allowlist above.
+            # 열 이름은 위에서 허용한 고정 목록에서만 고른다.
             db.execute(f"UPDATE incidents SET {action}=? WHERE id=?", (now, identity))
             self._event(db, identity, incident["code"], action.upper(), now, trace)
 

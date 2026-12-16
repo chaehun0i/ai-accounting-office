@@ -6,9 +6,9 @@ from app.accounting.accounts.domain.entities import Account
 from app.accounting.application.contracts import MasterUnitOfWork
 from app.accounting.templates.domain.defaults import DEFAULT_ACCOUNTS
 
-# These are explicit identities in the versioned KR_STANDARD template. A company
-# account name never determines a control role. CARD_CLEARING has no unambiguous
-# default template account and must be selected through the approval workflow.
+# KR_STANDARD의 버전별 계정 식별자로만 기본 역할을 정한다.
+# 회사에서 붙인 계정명으로 역할을 추정하지 않는다. 카드 정산 계정은
+# 기본값이 하나로 정해지지 않으므로 승인 절차를 통해 선택한다.
 DEFAULT_CONTROL_ROLES = {
     "AR": "1101",
     "AP": "2011",

@@ -1,3 +1,4 @@
+# 계정 조회와 변경 시 같은 회사 안에서 코드 중복과 기존 전표의 사용 여부를 확인한다.
 from dataclasses import asdict
 from uuid import UUID, uuid4
 
@@ -45,8 +46,8 @@ class AccountRepository:
         self.session.flush()
 
     def referenced(self, company: UUID, identifier: UUID) -> bool:
-        # Every account FK is company scoped. A code change on a used account would
-        # rewrite the historical GL/TB label even though journal lines retain the ID.
+        # 계정 참조는 회사별 외래 키로 보호되지만 전표 행에는 계정 식별자만 남는다.
+        # 사용 중인 코드를 바꾸면 과거 원장과 시산표에 표시되는 코드도 바뀐다.
         sources = (
             ("journal_lines", "account_id"),
             ("opening_balance_lines", "account_id"),

@@ -1,3 +1,4 @@
+# 재검증이 필요한 마감 원천 변경과 아직 해소하지 않은 차단 항목을 구분한다.
 from app.contracts.errors import ApplicationError
 
 

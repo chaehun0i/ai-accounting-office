@@ -1,3 +1,4 @@
+# 통제계정 요청의 승인·반려와 승인 결과의 실제 적용을 별도 명령으로 받는다.
 from typing import Annotated
 from uuid import UUID
 

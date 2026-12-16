@@ -1,1 +1,1 @@
-"""Company-scoped report generation and export."""
+"""회사별 보고서를 생성하고 내보낸다."""

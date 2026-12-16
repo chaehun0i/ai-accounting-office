@@ -1,3 +1,4 @@
+# 잘못된 입력과 아직 선행 조건을 충족하지 못한 단계를 구분한다.
 from app.contracts.errors import ApplicationError
 
 

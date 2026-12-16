@@ -1,3 +1,4 @@
+# 업로드한 원천의 미리보기와 확정 요청을 구분해 가져오기 서비스로 전달한다.
 from dataclasses import asdict
 from typing import Annotated
 from uuid import UUID

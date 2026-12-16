@@ -1,3 +1,4 @@
+# 같은 회사에서 등록한 원천별 세무 사실과 이전 정정 이력을 조회한다.
 from datetime import date
 from typing import TypeVar
 from uuid import UUID
@@ -82,7 +83,7 @@ class TaxRepository:
     def _latest(
         self, model: type[VatModel] | type[WithholdingModel], result: type[R], company: UUID
     ) -> tuple[R, ...]:
-        # DISTINCT ON selects the latest immutable revision, including corrections to periods.
+        # 기간 정정을 포함해 원천별 최신 불변 이력만 DISTINCT ON으로 선택한다.
         query = (
             select(model)
             .where(model.company_id == company)

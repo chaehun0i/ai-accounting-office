@@ -73,7 +73,7 @@ def _valid_amount(amount: Decimal, *, allow_zero: bool = False) -> bool:
 def period_policy(
     policies: tuple[CashFlowPolicy, ...], start: date, end: date
 ) -> tuple[CashFlowPolicy | None, bool]:
-    """One effective policy covers a reporting period; mid-period switches block it."""
+    """보고 기간 전체에 하나의 유효한 정책이 적용돼야 한다. 기간 중 변경은 차단한다."""
     selected = next((row for row in reversed(policies) if row.effective_from <= start), None)
     split = any(start < row.effective_from <= end for row in policies)
     return selected, split
@@ -645,7 +645,7 @@ class CashFlowService:
             return uow.cash_flow.add_adjustment_rule(company, rule, actor.user_id, uow.now())
 
     def indirect_bridge(self, actor: Principal, company: UUID, period_id: UUID) -> IndirectBridge:
-        """Read-only bridge from one locked CLOSED source; this is not a CF snapshot."""
+        """잠근 마감 원천에서 간접법 조정 내역을 조회한다. 확정 제표를 생성하지 않는다."""
         with self.factory() as uow:
             require_company(uow, actor, company, "financial_statement.read")
             return self._indirect_bridge(uow, company, period_id)
@@ -903,7 +903,7 @@ class CashFlowService:
                 len([f for f in journal_facts if f.account_id in cash_accounts]) == 1
                 and len([f for f in journal_facts if f.account_id not in cash_accounts]) == 1
             ):
-                raise StateConflict()  # ordinary two-line journals are derived without allocation
+                raise StateConflict()  # 일반적인 두 줄 전표는 별도 배분 없이 연결한다.
             existing = uow.cash_flow.allocations(company, journal_id)
             history = uow.cash_flow.allocation_history(company, journal_id)
             old = next(
@@ -923,7 +923,7 @@ class CashFlowService:
                 a.cash_line_id == cash_line_id and a.counterpart_line_id == counterpart_line_id
                 for a in history
             ):
-                raise StateConflict()  # revive a retracted pair by revising its latest row
+                raise StateConflict()  # 철회했던 연결은 최신 행을 기준으로 정정해 복원한다.
             if sum(
                 (a.amount for a in existing if a.cash_line_id == cash_line_id), ZERO
             ) + amount > abs(cash_fact.debit_amount - cash_fact.credit_amount) or sum(
@@ -949,7 +949,7 @@ class CashFlowService:
         amount: Decimal,
         evidence_id: UUID,
     ) -> CashAllocation:
-        """Append a revision; zero retracts an erroneous pair without deleting its audit trail."""
+        """정정 이력을 추가한다. 금액 0은 기존 연결을 삭제하지 않고 철회한다."""
         if not _valid_amount(amount, allow_zero=True):
             raise InvalidInput()
         with self.factory() as uow:
@@ -984,7 +984,7 @@ class CashFlowService:
                 and pair[-1].amount == amount
                 and pair[-1].evidence_id == evidence_id
             ):
-                return pair[-1]  # retry of the same correction
+                return pair[-1]  # 동일한 정정 요청의 재시도
             if pair[-1].id != old.id:
                 raise StateConflict()
             if old.amount == amount and old.evidence_id == evidence_id:

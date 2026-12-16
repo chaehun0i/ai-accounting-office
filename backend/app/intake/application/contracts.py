@@ -1,3 +1,4 @@
+# 가져오기 원천과 검증 결과를 한 작업으로 다루는 저장소 계약이다.
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID

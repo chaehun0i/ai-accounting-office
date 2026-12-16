@@ -1,3 +1,4 @@
+# 거래 생성과 가져오기 행의 연결 기록을 함께 저장해 중복 승격을 방지한다.
 from typing import Self
 
 from app.accounting.transactions.infrastructure.unit_of_work import TransactionSQLAlchemyUnitOfWork

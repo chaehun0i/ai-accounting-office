@@ -1,4 +1,4 @@
-"""Company-specific, append-only cash flow presentation policies."""
+"""회사별 현금흐름 표시 정책의 변경 이력을 누적한다."""
 
 from collections.abc import Sequence
 

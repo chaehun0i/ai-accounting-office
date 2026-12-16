@@ -1,4 +1,4 @@
-"""Append-only human review of immutable, reconciled equity snapshots."""
+"""대사를 마친 자본변동표 확정본에 사람의 검토 이력을 추가한다."""
 
 import re
 from uuid import UUID, uuid4

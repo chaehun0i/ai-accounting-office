@@ -1,4 +1,4 @@
-"""Add comparative statement snapshots and reviewable presentation reclassification."""
+"""비교재무제표 확정본과 검토 이력을 보존한다."""
 
 from collections.abc import Sequence
 

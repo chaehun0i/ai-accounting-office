@@ -1,3 +1,4 @@
+# 승인 결정과 감사 사건을 별도 행으로 남겨 업무 상태와 변경 경위를 대조한다.
 from datetime import datetime
 from uuid import UUID
 

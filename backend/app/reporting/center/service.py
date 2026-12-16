@@ -1,4 +1,4 @@
-"""Resolve company policy and pin an existing CLOSED statement snapshot."""
+"""회사 정책을 확인하고 이미 마감된 제표의 특정 확정본을 보고서 원천으로 고정한다."""
 
 import re
 from collections.abc import Callable
@@ -870,4 +870,4 @@ class ReportCenterService:
 
 
 class _GenerationFailed(Exception):
-    """Failure code is recorded on the run after rolling back the generating transaction."""
+    """생성 트랜잭션을 되돌린 뒤 작업 이력에 남길 실패 코드를 전달한다."""

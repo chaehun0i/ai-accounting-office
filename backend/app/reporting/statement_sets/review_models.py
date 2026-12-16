@@ -1,3 +1,4 @@
+# 세트에 포함된 특정 버전을 기준으로 검토자와 승인 결정을 저장한다.
 from datetime import datetime
 from uuid import UUID
 

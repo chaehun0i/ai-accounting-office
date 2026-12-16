@@ -1,4 +1,4 @@
-"""Render only the exact five frozen members of an independently approved set."""
+"""독립 승인 때 고정한 다섯 제표만 내보낸다."""
 
 from sqlalchemy import select
 

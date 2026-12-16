@@ -1,3 +1,4 @@
+# 회사와 사용자 소속을 함께 조회해 다른 회사의 역할이 섞이지 않도록 한다.
 from dataclasses import asdict
 from datetime import datetime
 from uuid import UUID, uuid4
@@ -22,7 +23,7 @@ class CompanyRepository:
         self.session = session
 
     def permissions_for_role(self, role_code: str) -> tuple[str, ...]:
-        # The OWNER grant is scoped by the active company membership.
+        # 소유자 권한은 해당 회사의 활성 구성원인 동안에만 적용한다.
         if role_code == "OWNER":
             query = select(PermissionModel.code).order_by(PermissionModel.code)
         else:
