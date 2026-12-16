@@ -1,3 +1,4 @@
+# 보고 기간 조회가 회사 경계를 지키는지 검증한다.
 from app.main import create_app
 
 

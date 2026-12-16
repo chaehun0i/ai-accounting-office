@@ -1,3 +1,4 @@
+// 같은 분석축의 선택을 교체해도 다른 분석축의 선택이 유지되는지 검증한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dimensionTypes, selectDimensionValue, type DimensionGroup } from "../src/features/accounting/dimension-model.ts";

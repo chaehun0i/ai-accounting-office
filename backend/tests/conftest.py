@@ -1,3 +1,4 @@
+# 공통 테스트 설정과 전용 데이터베이스 실행 옵션을 한곳에서 관리한다.
 import pytest
 from pydantic import SecretStr
 

@@ -1,3 +1,4 @@
+# 인증 정보가 원문 대신 해시로 저장되는지 모델 정의에서 확인한다.
 from sqlalchemy.dialects.postgresql import dialect
 from sqlalchemy.schema import CreateTable
 

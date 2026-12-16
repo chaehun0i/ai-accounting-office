@@ -1,4 +1,4 @@
-"""PostgreSQL CLOSED BS/IS comparison through independent approval and export."""
+"""마감된 재무상태표와 손익계산서 비교부터 독립 승인과 내보내기까지 검증한다."""
 
 from uuid import uuid4
 

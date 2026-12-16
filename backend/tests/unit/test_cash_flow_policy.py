@@ -1,3 +1,4 @@
+# 현금흐름 표시 정책이 바뀌는 시점과 적용 기간에 따른 판정을 확인한다.
 from datetime import date, datetime
 from types import SimpleNamespace
 from uuid import uuid4

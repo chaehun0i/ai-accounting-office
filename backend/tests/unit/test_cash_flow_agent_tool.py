@@ -1,4 +1,4 @@
-"""Cash Flow Agent numbers come from the frozen Application read model."""
+"""현금흐름 조회 도구가 확정된 조회 모델의 수치를 사용하는지 확인한다."""
 
 from datetime import date
 from decimal import Decimal

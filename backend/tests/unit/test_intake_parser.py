@@ -1,3 +1,4 @@
+# 파일 형식이 달라도 소수 금액의 원문이 보존되는지 확인한다.
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 

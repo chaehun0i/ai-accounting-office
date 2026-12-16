@@ -1,4 +1,4 @@
-"""A CLOSED snapshot can be requested once and read only within its company."""
+"""마감 확정본 생성 요청의 중복 방지와 같은 회사 안에서의 조회를 확인한다."""
 
 from io import BytesIO
 from uuid import uuid4

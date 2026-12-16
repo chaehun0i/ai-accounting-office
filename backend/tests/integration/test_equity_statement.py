@@ -1,4 +1,4 @@
-"""CLOSED BS/IS to frozen SCE, provenance and company isolation."""
+"""마감한 재무상태표와 손익계산서로 자본변동표를 확정하고 원천과 회사 격리를 확인한다."""
 
 from decimal import Decimal
 from hashlib import sha256
@@ -524,7 +524,7 @@ def test_equity_rollforward_uses_prior_bs_and_current_is(
             {"expected_version": 3, "reason": "독립 검토 완료"},
         )
     if concurrent:
-        # Replay a completed approval concurrently: neither request may append another event.
+        # 완료한 승인을 동시에 재시도해도 승인 이력이 추가로 쌓이면 안 된다.
         from tests.integration.test_business_document_concurrency import parallel
 
         replay_key = str(uuid4())

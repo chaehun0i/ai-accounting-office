@@ -1,3 +1,4 @@
+// 자본변동표의 항목과 원천 근거, 대사 차이를 구분하는지 검증한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { equityCell, equityIssueLabels, equityIssueActions, equityMovements, type EquitySnapshot } from "../src/features/reporting/equity-model.ts";

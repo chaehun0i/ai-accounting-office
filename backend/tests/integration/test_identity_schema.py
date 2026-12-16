@@ -1,3 +1,4 @@
+# 사용자·회사·구성원 관계의 데이터베이스 제약을 실제 저장으로 검증한다.
 from sqlalchemy import Connection, text
 
 from app.identity.auth.application.service import AuthService

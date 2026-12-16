@@ -1,4 +1,4 @@
-"""Fixed asset amounts are calculated deterministically without posting a Journal."""
+"""실제 전표를 기표하지 않고 고정자산 상각 규칙의 계산 결과만 검증한다."""
 
 from dataclasses import replace
 from datetime import UTC, date, datetime

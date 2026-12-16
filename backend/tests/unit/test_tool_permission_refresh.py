@@ -1,4 +1,4 @@
-"""A previously discovered Tool never grants lasting execution permission."""
+"""이전에 조회한 도구라도 실행할 때 현재 권한을 다시 확인해야 한다."""
 
 from datetime import date
 from decimal import Decimal

@@ -93,8 +93,8 @@ def test_catalog_upgrade_preserves_existing_account_ids_and_template_references(
     settings = accounting.initialize(principal, company.id, fiscal_year=2026)
     legacy = {row.account_code: row for row in LEGACY_ACCOUNTS}
     with Session(factory.kw["bind"], join_transaction_mode="create_savepoint") as session:
-        # This fixture reconstructs a pre-mapping catalog. A live mapping must
-        # retain its FK protection; only the historical fixture clears it.
+        # 매핑 도입 전 자료를 재현하는 이 테스트에서만 연결을 해제한다.
+        # 실제 운영 중인 매핑에는 외래 키 보호가 계속 적용된다.
         session.execute(
             delete(ControlAccountMappingModel).where(
                 ControlAccountMappingModel.company_id == company.id

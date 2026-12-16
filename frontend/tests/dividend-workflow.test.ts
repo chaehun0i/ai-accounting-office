@@ -1,3 +1,4 @@
+// 이전 응답의 지급 후보를 거부하고 서버가 검증한 후보만 연결할 수 있는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canLinkPayment, type PaymentSources } from "../src/features/reporting/dividend-model.ts";

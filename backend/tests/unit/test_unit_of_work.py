@@ -1,3 +1,4 @@
+# 성공 시 커밋하고 실패 시 롤백하며 양쪽 모두 세션을 닫는지 확인한다.
 from unittest.mock import MagicMock
 
 import pytest

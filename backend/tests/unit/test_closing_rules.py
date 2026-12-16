@@ -1,3 +1,4 @@
+# 마감 차단 항목과 원천 해시가 기간 상태 전이에 미치는 영향을 검증한다.
 from decimal import Decimal
 
 import pytest

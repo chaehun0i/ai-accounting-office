@@ -1,3 +1,4 @@
+# 제안에 근거가 있어도 필수 차단 규칙을 무시할 수 없는지 검증한다.
 import pytest
 
 from app.agents.runtime.controller import verdict

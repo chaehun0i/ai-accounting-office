@@ -1,3 +1,4 @@
+// 금액 표현과 정산 상태, 사용자 권한에 따른 후속 행동을 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { allocationSummary, agingLabel, financeStatus } from "../src/features/finance/model.ts";

@@ -1,4 +1,4 @@
-"""Focused set assertions reuse the real CLOSED five-statement journey."""
+"""실제로 마감한 다섯 제표를 재사용해 세트 승인과 원천 고정을 검증한다."""
 
 from hashlib import sha256
 from uuid import UUID, uuid4

@@ -1,3 +1,4 @@
+// 소수 금액의 원문을 보존하고 제표 조회 권한을 별도로 요구하는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatMoney } from "../src/features/reporting/model.ts";

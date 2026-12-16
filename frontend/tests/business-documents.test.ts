@@ -1,3 +1,4 @@
+// 문서의 소수 금액 합계와 상태별 승인 권한, 정정문서의 별도 경로를 검증한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { documentActions, documentLabels, documentPaths, documentTotals, type BusinessDocument } from "../src/features/business-documents/model.ts";

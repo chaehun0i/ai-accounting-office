@@ -1,3 +1,4 @@
+// 회사별 준비 단계에서 필수 작업과 다음 안내가 올바르게 결정되는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setupSteps, savedStep, stepForSection, missingStepValues } from "../src/features/onboarding/setup-steps.ts";

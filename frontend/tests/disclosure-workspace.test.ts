@@ -1,3 +1,4 @@
+// 이전 기간의 주석 응답이 늦게 도착해도 현재 요청과 섞이지 않는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isCurrentDisclosureRequest, type DisclosureRequestScope } from "../src/features/reporting/disclosure-model.ts";

@@ -1,4 +1,4 @@
-"""Reconciled snapshot lifecycle, frozen provenance, rollback, and company boundaries."""
+"""현금흐름표 대사와 확정 근거, 실패 시 롤백 및 회사 격리를 검증한다."""
 
 from decimal import Decimal
 from uuid import UUID, uuid4

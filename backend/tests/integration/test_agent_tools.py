@@ -1,3 +1,4 @@
+# 실제 업무 도구 호출과 외부 도구 통신 경계가 같은 권한을 따르는지 확인한다.
 from uuid import UUID, uuid4
 
 import anyio

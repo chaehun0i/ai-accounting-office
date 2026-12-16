@@ -1,3 +1,4 @@
+# 제표 API가 회사 범위와 변경 요청의 멱등 키를 요구하는지 검증한다.
 from uuid import uuid4
 
 import pytest

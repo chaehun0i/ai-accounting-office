@@ -1,4 +1,4 @@
-"""Exercise the same real SCE journey with separately committed database connections."""
+"""별도 데이터베이스 연결에서 확정한 자본변동표의 동시 검토를 검증한다."""
 
 from pathlib import Path
 from uuid import uuid4

@@ -1,3 +1,4 @@
+// 같은 작업의 응답 순서 역전과 화면 전환에 따른 무효화를 구분해 검증한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { RequestScope } from "../src/features/reporting/request-scope.ts";

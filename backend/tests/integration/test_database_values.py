@@ -1,3 +1,4 @@
+# 식별자와 소수 금액, 시각을 저장한 뒤 원래 값과 비교한다.
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 

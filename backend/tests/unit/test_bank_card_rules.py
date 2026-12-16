@@ -1,3 +1,4 @@
+# 은행·카드 거래 방향과 대사 후보 점수가 같은 입력에서 재현되는지 검증한다.
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4

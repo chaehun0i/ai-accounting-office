@@ -1,3 +1,4 @@
+# 저장소 오류가 내부 접속 정보 없이 공통 오류 형식으로 전달되는지 확인한다.
 from fastapi.testclient import TestClient
 
 from app.contracts.errors import DatabaseUnavailable, UniqueConflict

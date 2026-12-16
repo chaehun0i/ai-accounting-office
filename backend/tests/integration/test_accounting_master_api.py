@@ -1,3 +1,4 @@
+# 회계 기초 설정 API에서 접근 권한과 요청·응답 자료형을 함께 확인한다.
 from uuid import UUID, uuid4
 
 import pytest

@@ -1,3 +1,4 @@
+# 재무지표가 제표 원천과 지원하는 산식에서만 계산되는지 검증한다.
 from decimal import Decimal
 
 from app.reporting.financial_metrics.rules import calculate

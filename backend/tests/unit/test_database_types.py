@@ -1,3 +1,4 @@
+# PostgreSQL 금액 자료형의 정밀도와 허용 범위를 검증한다.
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID

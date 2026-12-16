@@ -1,3 +1,4 @@
+// 회계팀 질문에 필요한 기간과 원천 정보가 도구 요청에 전달되는지 검증한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canReviewTeam, isFinal, queryPayload, queryRequest, runMessage, runStatusLabel, teamStepLabel, type QueryRun } from "../src/features/ai-team/model.ts";

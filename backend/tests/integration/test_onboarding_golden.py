@@ -1,3 +1,4 @@
+# 기준 자료와 파생 초안을 비교해 온보딩 과정의 금액 변화를 탐지한다.
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path

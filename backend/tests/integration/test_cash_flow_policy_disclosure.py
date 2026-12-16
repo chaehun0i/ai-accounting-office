@@ -1,4 +1,4 @@
-"""Company policy changes invalidate current CF source without changing frozen history."""
+"""정책 변경이 현재 원천을 무효화해도 과거 현금흐름표는 그대로 유지되는지 확인한다."""
 
 from uuid import UUID, uuid4
 

@@ -1,3 +1,4 @@
+// 회사를 전환할 때 이전 회사의 역할과 선택 상태가 남지 않는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SelectionGate, filterCompanies, roleGuide } from "../src/features/companies/selection-state.ts";

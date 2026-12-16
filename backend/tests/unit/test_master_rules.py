@@ -1,3 +1,4 @@
+# 기본 결제 조건과 개별 약정이 함께 있을 때 기한 계산의 우선순위를 확인한다.
 from datetime import date
 
 import pytest

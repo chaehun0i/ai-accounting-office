@@ -1,3 +1,4 @@
+// 서버가 결정한 보고 기간과 마감 기간의 연결 및 보고서 조회 권한을 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { matchesClosedPeriod, type Period, type ResolvedReportPeriod } from "../src/features/reporting/model.ts";

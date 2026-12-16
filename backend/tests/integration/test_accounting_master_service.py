@@ -1,3 +1,4 @@
+# 기초 설정 초기화를 재시도할 때와 버전이 달라졌을 때의 결과를 구분한다.
 from dataclasses import replace
 from datetime import date
 from uuid import uuid4

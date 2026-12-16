@@ -1,4 +1,4 @@
-"""Common POSTED journal and independently CLOSED period for reporting tests."""
+"""여러 보고서 검증에서 같은 기표 전표와 독립 승인을 거친 마감 기간을 사용한다."""
 
 from tests.integration.closing_steps import close_period, reviewer
 from tests.integration.test_finance_flow import post_journal

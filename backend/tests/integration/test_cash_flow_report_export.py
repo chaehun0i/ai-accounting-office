@@ -1,4 +1,4 @@
-"""Report Center exports only a pinned, reconciled cash flow snapshot."""
+"""보고서 센터가 대사를 마친 특정 현금흐름표 확정본만 내보내는지 확인한다."""
 
 from io import BytesIO
 from uuid import UUID, uuid4

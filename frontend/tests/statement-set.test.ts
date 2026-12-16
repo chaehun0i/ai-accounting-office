@@ -1,3 +1,4 @@
+// 제표 세트의 원천 변경을 감지하고 승인본 내보내기 조건을 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setSourceCurrent, setIssueLabels } from "../src/features/reporting/statement-set-model.ts";

@@ -1,3 +1,4 @@
+# 실제 PostgreSQL에서 성공한 변경과 실패 후 롤백한 변경의 가시성을 비교한다.
 import pytest
 from sqlalchemy import Connection, text
 

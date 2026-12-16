@@ -1,3 +1,4 @@
+// 자본변동표 검토 단계에서 허용된 작업만 선택할 수 있는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { equityReviewActions } from "../src/features/reporting/equity-review-model.ts";

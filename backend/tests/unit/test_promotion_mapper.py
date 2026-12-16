@@ -1,3 +1,4 @@
+# 가져오기 행을 거래로 변환해도 소수 금액과 원천 식별자가 유지되는지 확인한다.
 from dataclasses import replace
 from decimal import Decimal
 

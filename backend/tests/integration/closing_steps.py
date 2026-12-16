@@ -1,4 +1,4 @@
-"""Shared API steps for the supported monthly-close path."""
+"""지원하는 월마감 절차를 여러 시나리오에서 같은 API 순서로 실행한다."""
 
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
