@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { authenticatedRequest } from "@/features/auth/session";
 import { ApiError } from "@/shared/api";
+import type { Fact } from "./facts";
 
 export type Candidate = {
   id: string; transaction_date: string; amount: string; direction: string;
@@ -88,13 +89,20 @@ export function SetupForms({ companyId, permissions, saved }: {
   </>;
 }
 
-export function FactForm({ companyId, periodId, vat, candidates, saved }: {
-  companyId: string; periodId: string; vat: boolean; candidates: Candidate[]; saved: () => void;
+export function FactForm({ companyId, periodId, vat, candidates, facts, saved }: {
+  companyId: string; periodId: string; vat: boolean; candidates: Candidate[]; facts: Fact[]; saved: () => void;
 }) {
   const [transaction, select] = useState("");
   const selected = candidates.find(row => row.id === transaction);
-  const amounts = vat ? { supply_amount: "공급가액", tax_amount: "세액" } :
-    { gross_amount: "총지급액", taxable_base: "과세표준", withholding_tax: "원천세", local_tax: "지방세" };
+  const previous = facts.find(row => row.transaction_id === transaction.trim().toLowerCase());
+  const sale = previous && "tax_category" in previous ? previous : undefined;
+  const payment = previous && "income_type" in previous ? previous : undefined;
+  const amounts = vat ? [
+    ["supply_amount", "공급가액", sale?.supply_amount], ["tax_amount", "세액", sale?.tax_amount],
+  ] : [
+    ["gross_amount", "총지급액", payment?.gross_amount], ["taxable_base", "과세표준", payment?.taxable_base],
+    ["withholding_tax", "원천세", payment?.withholding_tax], ["local_tax", "지방세", payment?.local_tax],
+  ];
   return <SourceForm companyId={companyId} path={"/tax/periods/" + periodId + (vat ? "/vat" : "/withholding")}
     title={vat ? "부가세 거래 등록·정정" : "원천세 지급자료 등록·정정"} saved={saved}>
     <p>같은 거래를 다시 등록하면 새 revision으로 정정됩니다.</p>
@@ -104,33 +112,41 @@ export function FactForm({ companyId, periodId, vat, candidates, saved }: {
       {candidates.map(row => <option key={row.id} value={row.id}>
         {row.transaction_date} · {row.direction === "INFLOW" ? "입금" : "출금"} · {row.amount}원 · {row.id}
       </option>)}
-    </select></label> : <label>회계 담당자가 전달한 거래 ID<input name="transaction_id" required /></label>}
+    </select></label> : <>
+      <label>회계 담당자가 전달한 거래 ID<input name="transaction_id" required list="known-facts"
+        value={transaction} onChange={event => select(event.target.value.trim())} /></label>
+      <datalist id="known-facts">{facts.map(row =>
+        <option key={row.id} value={row.transaction_id}>기존 자료 · revision {row.revision}</option>)}</datalist>
+    </>}
     <fieldset key={transaction}>
+      <legend>{previous ? `정정 대상 · revision ${previous.revision}` : "신규 자료"}</legend>
+      <input type="hidden" name="expected_fact_revision" value={previous?.revision ?? 0} />
       {selected && <input type="hidden" name="expected_transaction_version" value={selected.version} />}
       {vat ? <>
-        <label>세무 분류<select name="tax_category" required defaultValue="">
+        <label>세무 분류<select name="tax_category" required defaultValue={sale?.tax_category ?? ""}>
           <option value="">선택</option><option value="TAXABLE">과세</option><option value="ZERO_RATED">영세율</option>
           <option value="EXEMPT">면세</option><option value="OUT_OF_SCOPE">과세 범위 외</option>
         </select></label>
-        <label>공제 상태<select name="deductible_status" required defaultValue="">
+        <label>공제 상태<select name="deductible_status" required defaultValue={sale?.deductible_status ?? ""}>
           <option value="">선택</option><option value="NOT_APPLICABLE">해당 없음</option>
           <option value="REVIEW_REQUIRED">검토 필요</option><option value="DEDUCTIBLE">공제</option>
           <option value="NON_DEDUCTIBLE">불공제</option>
         </select></label>
-        <label>사유 코드<input name="reason_code" maxLength={80} required /></label>
+        <label>사유 코드<input name="reason_code" maxLength={80} defaultValue={sale?.reason_code} required /></label>
       </> : <>
-        <label>지급 대상 ID<input name="payee_id" defaultValue={selected?.counterparty_id ?? ""} required /></label>
-        <label>소득 구분<select name="income_type" required defaultValue="">
+        <label>지급 대상 ID<input name="payee_id" defaultValue={selected?.counterparty_id ?? payment?.payee_id ?? ""} required /></label>
+        <label>소득 구분<select name="income_type" required defaultValue={payment?.income_type ?? ""}>
           <option value="">선택</option><option value="EMPLOYMENT_INCOME">근로</option>
           <option value="BUSINESS_INCOME">사업</option><option value="OTHER_INCOME">기타</option>
           <option value="DAILY_WORKER">일용</option>
         </select></label>
       </>}
-      {Object.entries(amounts).map(([name, label]) => <label key={name}>{label}
-        <input name={name} inputMode="decimal" pattern="[0-9]+([.][0-9]{1,4})?" required />
+      {amounts.map(([name, label, value]) => <label key={name}>{label}
+        <input name={name} inputMode="decimal" pattern="[0-9]+([.][0-9]{1,4})?"
+          defaultValue={value ?? ""} required />
       </label>)}
-      <label>증빙 ID<input name="evidence_id" defaultValue={selected?.evidence_id ?? ""} /></label>
-      <label>검토 근거<input name="rule_reference" maxLength={200} required /></label>
+      <label>증빙 ID<input name="evidence_id" defaultValue={(previous ? previous.evidence_id : selected?.evidence_id) ?? ""} /></label>
+      <label>검토 근거<input name="rule_reference" maxLength={200} defaultValue={previous?.rule_reference} required /></label>
     </fieldset>
   </SourceForm>;
 }
