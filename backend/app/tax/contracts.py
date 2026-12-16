@@ -100,10 +100,12 @@ class WithholdingCreate(Input):
 
 class VatRequest(VatCreate):
     expected_transaction_version: int | None = Field(default=None, ge=1)
+    expected_fact_revision: int | None = Field(default=None, ge=0)
 
 
 class WithholdingRequest(WithholdingCreate):
     expected_transaction_version: int | None = Field(default=None, ge=1)
+    expected_fact_revision: int | None = Field(default=None, ge=0)
 
 
 class FactRead(Input):

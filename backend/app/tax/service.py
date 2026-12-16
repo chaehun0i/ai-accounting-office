@@ -6,7 +6,12 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel
 
 from app.companies.application.service import require_company
-from app.contracts.access_errors import InvalidInput, ResourceNotFound, StateConflict
+from app.contracts.access_errors import (
+    InvalidInput,
+    ResourceNotFound,
+    StateConflict,
+    VersionConflict,
+)
 from app.core.digests import digest
 from app.identity.users.domain.entities import Principal
 from app.tax.contracts import (
@@ -65,8 +70,10 @@ class TaxService:
         if not key.strip() or len(key) > 100:
             raise InvalidInput()
         values = payload.model_dump(mode="json")
-        if values.get("expected_transaction_version") is None:
-            values.pop("expected_transaction_version", None)
+        # Preserve fingerprints of commands recorded before revision checks.
+        for field in ("expected_transaction_version", "expected_fact_revision"):
+            if values.get(field) is None:
+                values.pop(field, None)
         fingerprint = digest(values)
         with self.factory() as uow:
             require_company(uow, actor, company, permission)
@@ -187,7 +194,7 @@ class TaxService:
                         direction=transaction.direction,
                         created_by=actor.user_id,
                         created_at=uow.now(),
-                        **payload.model_dump(exclude={"expected_transaction_version"}),
+                        **payload.model_dump(include=set(VatCreate.model_fields)),
                     )
                 )
             )
@@ -231,7 +238,7 @@ class TaxService:
                         net_amount=net,
                         created_by=actor.user_id,
                         created_at=uow.now(),
-                        **payload.model_dump(exclude={"expected_transaction_version"}),
+                        **payload.model_dump(include=set(WithholdingCreate.model_fields)),
                     )
                 )
             )
@@ -301,7 +308,15 @@ class TaxService:
             ),
             None,
         )
-        return transaction, old.revision + 1 if old else 1
+        expected = (
+            payload.expected_fact_revision
+            if isinstance(payload, (VatRequest, WithholdingRequest))
+            else None
+        )
+        current = old.revision if old else 0
+        if (expected or 0) != current or (old and old.period_id != period_id):
+            raise VersionConflict()
+        return transaction, current + 1
 
     def preparation(self, actor: Principal, company: UUID, period_id: UUID) -> Preparation:
         with self.factory() as uow:

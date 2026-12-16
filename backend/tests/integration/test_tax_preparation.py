@@ -136,9 +136,18 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(
     assert first.status_code == 201, first.text
     assert api_client.post(path, headers=headers, json=payload).json()["id"] == first.json()["id"]
     headers["Idempotency-Key"] = "vat-fact-2"
+    missing = api_client.post(path, headers=headers, json=payload)
+    assert missing.status_code == 409
+    payload["expected_fact_revision"] = first.json()["revision"]
     corrected = api_client.post(path, headers=headers, json={**payload, "reason_code": "CORRECTED"})
     assert corrected.status_code == 201, corrected.text
     assert corrected.json()["revision"] == 2
+    stale_edit = api_client.post(
+        path, headers={**headers, "Idempotency-Key": "other-edit"}, json=payload
+    )
+    assert stale_edit.status_code == 409
+    replay = api_client.post(path, headers=headers, json={**payload, "reason_code": "CORRECTED"})
+    assert replay.json() == corrected.json()
     preparation = api_client.get(f"/tax/periods/{period.json()['id']}/preparation", headers=headers)
     assert preparation.status_code == 200, preparation.text
     assert len(preparation.json()["vat_items"]) == 1
@@ -316,7 +325,7 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(
     next_fact = api_client.post(
         path,
         headers={**headers, "Idempotency-Key": "new-source"},
-        json={**payload, "reason_code": "UPDATED"},
+        json={**payload, "reason_code": "UPDATED", "expected_fact_revision": 2},
     )
     assert next_fact.status_code == 201, next_fact.text
     stale = api_client.post(
