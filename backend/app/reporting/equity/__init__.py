@@ -1,1 +1,1 @@
-"""Statement of changes in equity."""
+"""자본의 기초 잔액과 기간 중 변동을 기말 잔액에 연결한다."""

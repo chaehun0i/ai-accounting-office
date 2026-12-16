@@ -1,3 +1,4 @@
+# 회사 계정을 초기화할 때 참조할 서식과 그 서식에 속한 계정만 조회한다.
 import builtins
 from uuid import UUID
 

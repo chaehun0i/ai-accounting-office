@@ -1,4 +1,4 @@
-"""Resolve report presets using a company's timezone and fiscal policy."""
+"""회사 시간대와 회계연도 정책에 따라 사전 정의된 조회 기간을 실제 날짜로 바꾼다."""
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta

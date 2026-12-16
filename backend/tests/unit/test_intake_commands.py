@@ -1,3 +1,4 @@
+# 가져오기 확정 시 사용자의 명시적인 동의를 요구하는지 검증한다.
 import pytest
 from pydantic import ValidationError
 

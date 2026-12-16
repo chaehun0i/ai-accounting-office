@@ -1,3 +1,4 @@
+// 주석 요청의 회사와 기간을 대조해 이전 조회 결과가 현재 화면에 섞이지 않게 한다.
 export type DisclosureRequestScope = {
   companyId: string;
   periodId: string;

@@ -1,3 +1,4 @@
+# 운영 환경에서 공용 기본 서명 키를 허용하지 않는지 확인한다.
 import pytest
 from pydantic import SecretStr, ValidationError
 

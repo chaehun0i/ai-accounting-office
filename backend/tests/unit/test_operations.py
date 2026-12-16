@@ -1,3 +1,4 @@
+# 관측 실패가 실제 업무 결과를 바꾸거나 민감정보를 노출하지 않는지 검증한다.
 import json
 import logging
 import os

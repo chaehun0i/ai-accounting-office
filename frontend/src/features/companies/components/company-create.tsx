@@ -1,3 +1,4 @@
+// 새 회사의 기본 정보를 입력하고 생성 결과를 회사 선택 흐름에 전달한다.
 "use client";
 
 import { useState, type FormEvent } from "react";

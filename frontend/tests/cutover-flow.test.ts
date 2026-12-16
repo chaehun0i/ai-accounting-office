@@ -1,3 +1,4 @@
+// 장부 이관 방식별로 다음 단계와 원천 반영 가능 여부를 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canPromoteCutover, cutoverPhase } from "../src/features/onboarding/cutover-flow.ts";

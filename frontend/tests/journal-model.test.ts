@@ -1,3 +1,4 @@
+// 분개 행의 금액 입력과 전표 상태에 따른 작업 조건을 검증한다.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {lineTotals,units,money,journalStatus,availableJournalActions} from "../src/features/accounting/journal-model.ts";

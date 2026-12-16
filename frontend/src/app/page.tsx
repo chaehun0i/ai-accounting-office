@@ -1,3 +1,4 @@
+// 회사를 선택하기 전에는 선택 경로를 안내하고 전환 시 이전 회사 화면 상태를 폐기한다.
 "use client";
 import { CompanyHome } from "@/features/navigation/company-home";
 import Link from "next/link";

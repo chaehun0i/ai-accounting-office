@@ -1,3 +1,4 @@
+// 원장과 시산표가 공유하는 회사·기간 조건을 유지하며 세부 분개를 조회한다.
 "use client";
 import { loadDimensionGroups } from "./dimension-queries";
 import {useEffect,useState} from "react";

@@ -1,3 +1,4 @@
+# 지원하지 않는 통화의 거래를 임의 환산하지 않고 별도 오류로 전달한다.
 from app.contracts.access_errors import InvalidInput
 
 

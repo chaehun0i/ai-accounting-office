@@ -1,4 +1,4 @@
-"""The approval is independent from the requester and consumes current facts once."""
+"""요청자와 승인자가 분리되고 최신 근거에 대한 승인이 한 번만 사용되는지 확인한다."""
 
 from datetime import UTC, date, datetime
 from uuid import uuid4
@@ -125,7 +125,7 @@ def test_reject_and_stale_target(master, auth_service):
         key="ar-request-3",
     )
     approved = approval.approve(admin, company, pending.id, 1)
-    # Any target-account edit invalidates both the frozen version and impact digest.
+    # 대상 계정을 수정하면 승인 때 고정한 버전과 영향 범위 해시가 모두 달라진다.
     _, _, accounting, _, _, _ = master
     accounting.update_account(owner, company, target.id, target.version, account_name="Changed")
     with pytest.raises(VersionConflict):

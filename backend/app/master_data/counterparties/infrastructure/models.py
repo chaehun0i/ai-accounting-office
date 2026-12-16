@@ -1,3 +1,4 @@
+# 거래처와 업무 역할을 분리해 한 거래처의 여러 역할을 보존한다.
 from datetime import date
 from uuid import UUID
 

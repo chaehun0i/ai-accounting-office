@@ -1,3 +1,4 @@
+# 비밀번호와 이메일 입력 정책 및 잘못된 토큰의 거부 조건을 확인한다.
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 

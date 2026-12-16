@@ -1,3 +1,4 @@
+# 저장소 호출에서 회사 범위를 생략할 수 없는지 확인한다.
 import inspect
 from uuid import UUID
 

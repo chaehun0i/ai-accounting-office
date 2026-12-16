@@ -1,7 +1,7 @@
-"""Round-trip a test-only PostgreSQL backup without touching the development database.
+"""개발 데이터베이스와 분리된 테스트용 PostgreSQL을 백업하고 다시 복원한다.
 
-Run with backend/.venv/Scripts/python.exe scripts/verify_postgres_recovery.py.
-Archives/reports remain under ignored .local/release-gate; restored DB is retained.
+backend/.venv/Scripts/python.exe scripts/verify_postgres_recovery.py 명령으로 실행한다.
+백업과 보고서는 Git에서 제외한 .local/release-gate 아래에 두며 복원한 DB는 유지한다.
 """
 
 import argparse

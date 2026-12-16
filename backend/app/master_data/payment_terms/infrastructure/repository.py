@@ -1,3 +1,4 @@
+# 회사 범위에서 결제 조건을 찾고 변경 내용을 반영한다.
 from dataclasses import asdict
 from uuid import UUID
 

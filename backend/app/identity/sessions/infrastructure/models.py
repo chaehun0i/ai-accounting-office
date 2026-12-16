@@ -1,3 +1,4 @@
+# 세션 갱신 내역과 보안 사건을 분리해 인증 이력을 추적한다.
 from datetime import datetime
 from uuid import UUID
 

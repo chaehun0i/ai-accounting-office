@@ -1,3 +1,4 @@
+// 회사별 세무 검토자료를 준비하는 화면이며 법정 신고를 실행하지 않는다.
 "use client";
 
 import { Suspense } from "react";

@@ -1,3 +1,4 @@
+# 환경 변수 변환과 필수 설정 누락 시의 동작을 구분한다.
 import pytest
 from pydantic import ValidationError
 

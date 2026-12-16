@@ -1,3 +1,4 @@
+# 갱신 가능한 세션과 해당 인증 요청에서 확인한 정보를 나눈다.
 from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID

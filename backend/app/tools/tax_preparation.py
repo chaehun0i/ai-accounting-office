@@ -1,3 +1,4 @@
+# 세무 도구의 검증 입력과 실행 권한을 정의하고 실제 처리는 업무 서비스에 맡긴다.
 from datetime import date
 from typing import Literal
 from uuid import UUID

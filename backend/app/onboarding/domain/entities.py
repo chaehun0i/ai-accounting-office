@@ -1,3 +1,4 @@
+# 회사별 준비 작업과 해당 단계에서 사용한 가져오기 자료의 관계를 표현한다.
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID

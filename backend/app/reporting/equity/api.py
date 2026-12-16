@@ -1,4 +1,4 @@
-"""Company-scoped equity source, readiness and frozen statement API."""
+"""회사별 자본변동 원천, 생성 가능 여부와 확정 제표를 제공한다."""
 
 from datetime import date
 from decimal import Decimal

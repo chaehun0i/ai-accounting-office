@@ -111,7 +111,7 @@ class AgentRuntime:
         return self._drive(actor, company, run)
 
     def preview(self, actor: Principal, company: UUID, run_id: UUID) -> AgentProposalPreview:
-        """Expose only the validated proposal fields, never the raw Graph checkpoint."""
+        """검증을 마친 제안 필드만 공개하고 내부 그래프의 실행 상태는 노출하지 않는다."""
         run = self.audit.reviewable(actor, company, run_id)
         assert run.transaction_id is not None
         with self.checkpoints(run.graph_thread_id) as saver:

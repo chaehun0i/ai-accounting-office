@@ -1,1 +1,1 @@
-"""Control account role policy."""
+"""통제계정에 허용할 역할과 제약을 정의한다."""

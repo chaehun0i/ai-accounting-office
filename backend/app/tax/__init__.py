@@ -1,1 +1,1 @@
-"""Tax preparation facts; statutory filing is a separate, gated workflow."""
+"""세무 검토에 필요한 사실을 관리한다. 법정 신고에는 별도 검증과 승인이 필요하다."""

@@ -1,3 +1,4 @@
+// 보고서 생성 요청과 완료된 파일을 구분하고 기존 산출물의 다운로드를 연결한다.
 "use client";
 
 import Link from "next/link";

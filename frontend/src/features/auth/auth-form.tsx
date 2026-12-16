@@ -1,3 +1,4 @@
+// 가입과 로그인에 필요한 입력을 구분하고 인증 결과를 공통 상태에 전달한다.
 "use client";
 
 import { useState, type FormEvent } from "react";

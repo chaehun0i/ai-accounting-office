@@ -1,4 +1,4 @@
-"""Read-only readiness checks: no credentials, SQL or schema versions in public results."""
+"""상태를 읽기만 하며 공개 응답에 접속 정보, SQL, 스키마 버전을 노출하지 않는다."""
 
 from pathlib import Path
 from typing import Literal

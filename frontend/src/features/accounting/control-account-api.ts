@@ -1,3 +1,4 @@
+// 통제계정 역할 코드와 화면 표시 이름을 분리해 API 요청에는 고정 코드를 사용한다.
 import { authenticatedRequest } from "@/features/auth/session";
 
 export const roles = ["AR", "AP", "TAX_INPUT", "TAX_OUTPUT", "BANK_CASH", "CARD_CLEARING", "CARD_PAYABLE"] as const;

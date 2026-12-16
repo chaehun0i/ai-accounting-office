@@ -1,3 +1,4 @@
+# 초기 설정 단계 변경과 관련 가져오기 기록을 한 작업 단위로 묶는다.
 from typing import Self
 
 from app.accounting.infrastructure.unit_of_work import MasterSQLAlchemyUnitOfWork

@@ -1,4 +1,4 @@
-"""Disclosure readiness never invents facts when a required source is missing."""
+"""주석의 필수 원천이 없으면 값을 임의로 생성하지 않는지 확인한다."""
 
 from uuid import uuid4
 

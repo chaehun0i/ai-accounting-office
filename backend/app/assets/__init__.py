@@ -1,1 +1,1 @@
-"""Fixed asset subledger; accounting postings remain owned by Journal Core."""
+"""고정자산 보조원장에 필요한 규칙을 다룬다. 기표는 기존 전표 서비스가 담당한다."""

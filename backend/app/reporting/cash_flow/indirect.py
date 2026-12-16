@@ -1,4 +1,4 @@
-"""Deterministic operating bridge; unsupported source families never become plugs."""
+"""간접법 영업현금흐름을 계산하며 미지원 원천을 임의 조정액으로 채우지 않는다."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -90,11 +90,11 @@ def adjustments(
     period_end: date,
     disposals: tuple[DisposalSource, ...] = (),
 ) -> tuple[tuple[Adjustment, ...], tuple[BridgeIssue, ...]]:
-    """Balances use debit-positive signs; WC adjustment is minus its movement.
+    """차변 잔액은 양수로 표시하고 운전자본 증감은 부호를 반대로 적용한다.
 
-    Noncash add-backs require a two-account journal relationship and cannot
-    touch cash or working capital. WC journals can touch cash, operating P&L,
-    or other WC accounts; capex/lease/conversion movements require future sources.
+    비현금 가산 항목은 두 계정의 대응이 필요하며 현금·운전자본 계정은 제외한다.
+    운전자본의 상대 계정에는 현금, 영업손익, 다른 운전자본 계정이 올 수 있다.
+    설비투자·리스·전환으로 인한 변동은 별도 원천이 필요하다.
     """
     issues: list[BridgeIssue] = []
     by_account = {rule.account_id: rule for rule in rules}

@@ -1,4 +1,4 @@
-"""Mapping requests preserve company scope, versions, and deterministic impact."""
+"""통제계정 매핑 요청이 회사 범위와 버전, 영향 평가 근거를 유지하는지 검증한다."""
 
 from datetime import date
 

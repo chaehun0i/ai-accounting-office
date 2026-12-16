@@ -1,1 +1,1 @@
-"""Company reporting period resolution."""
+"""회사별 회계 기준에 맞는 보고 기간을 결정한다."""

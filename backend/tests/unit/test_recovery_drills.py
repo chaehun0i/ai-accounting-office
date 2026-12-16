@@ -1,3 +1,4 @@
+# 복구 훈련의 검증 근거가 준비성 판정과 장애 인계에 반영되는지 확인한다.
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4

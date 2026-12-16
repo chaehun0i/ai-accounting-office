@@ -1,3 +1,4 @@
+# 상태 확인 응답과 애플리케이션 인스턴스 간 설정 격리를 검증한다.
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings

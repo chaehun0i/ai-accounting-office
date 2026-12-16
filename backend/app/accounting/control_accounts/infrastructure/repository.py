@@ -1,3 +1,4 @@
+# 회사별로 통제계정 매핑과 변경 요청을 잠그고 승인 시점의 근거를 다시 조회한다.
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
@@ -45,8 +46,8 @@ class ControlAccountRepository:
         self.session = session
 
     def lock_company(self, company_id: UUID) -> None:
-        # Every mapping command starts with the same company lock. This also
-        # serializes creation when no mapping row exists yet.
+        # 회사 잠금을 먼저 획득하면 아직 잠글 매핑 행이 없는
+        # 최초 등록도 같은 회사 안에서 순서대로 처리할 수 있다.
         row = self.session.scalar(
             select(CompanyModel.id).where(CompanyModel.id == company_id).with_for_update()
         )

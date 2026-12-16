@@ -1,3 +1,4 @@
+# 사용자 인증 정보를 회사별 구성원 역할과 분리해서 저장한다.
 from datetime import datetime
 from uuid import UUID
 

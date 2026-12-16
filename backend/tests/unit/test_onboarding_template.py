@@ -1,3 +1,4 @@
+# 공식 입력 서식과 공통 파서가 같은 열 구성을 사용하는지 확인한다.
 import pytest
 
 from app.intake.domain.errors import IntakeFileError

@@ -1,4 +1,4 @@
-"""Explicit indirect operating adjustment rules.
+"""간접법 영업현금흐름 조정 규칙을 명시한다.
 
 Revision ID: 026_cash_flow_indirect
 Revises: 025_cash_flow_allocations

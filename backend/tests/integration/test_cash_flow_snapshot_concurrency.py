@@ -1,4 +1,4 @@
-"""Independent committed PostgreSQL transactions prove replay and snapshot sealing."""
+"""서로 독립된 트랜잭션을 확정해 재시도와 확정본 불변성을 검증한다."""
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -51,7 +51,7 @@ def test_committed_parallel_generation_and_late_child_insert_seal(db_engine, tmp
             _, writer, payload, _, _ = ready_snapshot(
                 client, (client.app.state.services.auth, connection)
             )
-            # Fixture seeding uses its own connection; make all fixture changes visible.
+            # 초기 자료는 별도 연결에서 구성하므로 다른 연결에서도 보이도록 먼저 확정한다.
             connection.commit()
             barrier = Barrier(4)
             keys = ["same-key", "same-key", "another-key", "third-key"]
@@ -67,7 +67,7 @@ def test_committed_parallel_generation_and_late_child_insert_seal(db_engine, tmp
             snapshot = responses[0].json()
             with Session(engine) as session:
                 assert session.scalar(select(func.count()).select_from(CashFlowStatementModel)) == 1
-            # This is a new top-level transaction, unlike the savepoint lifecycle tests.
+            # 저장점 기반 테스트와 달리 독립된 최상위 트랜잭션에서 실행한다.
             with pytest.raises(IntegrityError, match="sealed"), Session(engine) as session:
                 session.add(
                     CashFlowLineModel(
@@ -86,7 +86,7 @@ def test_committed_parallel_generation_and_late_child_insert_seal(db_engine, tmp
             assert (
                 client.get(f"/cash-flow/{snapshot['id']}/lines", headers=writer).status_code == 200
             )
-        # The migration has a real reverse path and can be applied again.
+        # 이전 스키마로 되돌린 후 다시 적용할 수 있는지도 확인한다.
         with engine.connect() as connection:
             config = Config(str(Path(__file__).parents[2] / "alembic.ini"))
             config.attributes["connection"] = connection

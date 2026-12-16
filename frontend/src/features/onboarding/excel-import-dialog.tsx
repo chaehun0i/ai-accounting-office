@@ -1,3 +1,4 @@
+// 엑셀에서 읽은 초기 설정값을 반영하기 전에 사용자가 검토할 수 있게 한다.
 "use client";
 
 import { useState } from "react";

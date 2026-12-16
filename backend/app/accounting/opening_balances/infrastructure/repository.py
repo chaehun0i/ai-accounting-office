@@ -1,3 +1,4 @@
+# 회사별 기초잔액 가져오기 이력과 상세 행을 함께 조회하고 저장한다.
 from datetime import datetime
 from uuid import UUID, uuid4
 

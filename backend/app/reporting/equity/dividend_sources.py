@@ -1,4 +1,4 @@
-"""Read-only dividend source selection using the same command validation rules."""
+"""실행 시 적용할 검증 규칙으로 배당 원천 후보를 조회한다."""
 
 from uuid import UUID
 
@@ -102,8 +102,8 @@ class DividendSources:
                 ZERO,
             )
             used = {(event.cash_line_id, event.counterpart_line_id) for _, event in linked}
-            # Latest frozen revision only. A stale latest revision is shown as blocked,
-            # never silently replaced by a different older revision.
+            # 최신 확정본만 사용한다. 최신 원천이 변경됐으면 차단 사유를 표시하고
+            # 이전 확정본으로 자동 대체하지 않는다.
             statement = uow.session.scalar(
                 select(CashFlowStatementModel)
                 .where(

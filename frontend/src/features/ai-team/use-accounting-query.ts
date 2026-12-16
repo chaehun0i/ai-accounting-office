@@ -1,3 +1,4 @@
+// 질문 입력과 비동기 실행 상태를 연결해 현재 요청의 답변을 표시한다.
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";

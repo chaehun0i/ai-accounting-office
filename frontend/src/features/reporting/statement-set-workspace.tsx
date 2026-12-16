@@ -1,3 +1,4 @@
+// 다섯 제표의 고정 버전을 함께 검토하고 독립 승인한 세트를 보고서 센터로 넘긴다.
 "use client";
 
 import { useEffect, useRef, useState } from "react";

@@ -1,3 +1,4 @@
+// 매출·매입 문서와 품목 행을 구분해 금액 및 원천 정보를 표시한다.
 import { money, units } from "../accounting/journal-model.ts";
 
 export type DocumentKind = "SALES_INVOICE" | "PURCHASE_INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";

@@ -1,3 +1,4 @@
+# 표준 계정과목표와 해당 서식이 제공하는 계정의 관계를 저장한다.
 from datetime import date
 from uuid import UUID
 

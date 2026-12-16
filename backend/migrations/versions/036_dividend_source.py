@@ -1,4 +1,4 @@
-"""One declaration per posted dividend resolution; never discard existing duplicates."""
+"""기표된 배당 결의 전표 하나에 결의 원천 하나만 연결한다."""
 
 from alembic import op
 

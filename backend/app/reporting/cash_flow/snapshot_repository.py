@@ -1,4 +1,4 @@
-"""Insert once and read frozen values without recalculating a historical snapshot."""
+"""생성 당시의 값을 저장하고 과거 확정본을 재계산 없이 조회한다."""
 
 import json
 from dataclasses import asdict, fields
@@ -165,7 +165,7 @@ class CashSnapshotRepository:
         )
         if existing is not None:
             return view(CashStatement, existing)
-        # Digest covers values/provenance, never random row IDs or wall-clock time.
+        # 값과 원천 근거만 해시에 넣고 임의 행 식별자와 실행 시각은 제외한다.
         repository = CashFlowRepository(self.session)
         disclosures = repository.non_cash_disclosures(company, bridge.period_id)
         disposals = repository.disposal_sources(company, bridge.period_id)
@@ -354,7 +354,7 @@ class CashSnapshotRepository:
                     for source in adjustment.sources
                 ]
             )
-            # Zero-valued operating-result/excluded rules retain provenance in drilldown.
+            # 금액이 0인 영업손익·제외 규칙도 상세 조회에서 근거를 추적할 수 있어야 한다.
             line(
                 adjustment.adjustment_code,
                 adjustment.amount,

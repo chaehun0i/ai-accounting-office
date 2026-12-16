@@ -1,4 +1,4 @@
-"""Immutable reconciled cash flow statements and relational provenance.
+"""대사를 마친 현금흐름표와 원천을 확정본으로 보존한다.
 
 Revision ID: 027_cash_flow_snapshots
 Revises: 026_cash_flow_indirect

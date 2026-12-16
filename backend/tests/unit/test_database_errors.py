@@ -1,3 +1,4 @@
+# 데이터베이스 오류 코드를 변환할 때 내부 오류 내용이 노출되지 않는지 확인한다.
 import pytest
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 

@@ -1,3 +1,4 @@
+# 정산 잔액에 따른 상태와 미결 기간 구간의 경계를 확인한다.
 from datetime import date, timedelta
 from decimal import Decimal
 

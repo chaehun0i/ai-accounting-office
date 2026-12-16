@@ -1,4 +1,4 @@
-"""Keep tax tool traces separate from tax reviews."""
+"""세무 도구 실행 기록을 사람의 검토 이력과 분리한다."""
 
 import sqlalchemy as sa
 from alembic import op

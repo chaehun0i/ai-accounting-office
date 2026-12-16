@@ -1,3 +1,4 @@
+// 현재 회사의 권한 범위에서 회계 질문과 검토 요청을 시작한다.
 "use client";
 
 import { Suspense } from "react";

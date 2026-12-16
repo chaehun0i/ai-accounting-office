@@ -1,3 +1,4 @@
+# 증빙을 참조할 때 요청 회사에 속한 자료만 찾도록 조회 범위를 제한한다.
 from dataclasses import asdict
 from uuid import UUID
 

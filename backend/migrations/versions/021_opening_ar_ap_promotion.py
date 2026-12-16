@@ -1,4 +1,4 @@
-"""Link opening open items to their import without inventing journal lines.
+"""기초 미결 채권·채무를 최초 가져오기 원천에 연결한다.
 
 Revision ID: 021_opening_ar_ap_promotion
 Revises: 020_control_account_roles

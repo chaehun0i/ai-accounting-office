@@ -1,3 +1,4 @@
+# 도구 실행 단계와 실행 기록을 저장하기 위한 인터페이스를 정의한다.
 from datetime import datetime
 from decimal import Decimal
 from typing import Protocol, Self

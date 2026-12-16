@@ -1,3 +1,4 @@
+// 선택한 회사의 준비 상태에 따라 먼저 처리할 업무를 안내한다.
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";

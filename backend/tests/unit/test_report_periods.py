@@ -1,3 +1,4 @@
+# 시간대에 따른 날짜 변경과 윤년 월말의 보고 기간 경계를 검증한다.
 from datetime import UTC, date, datetime
 
 import pytest
@@ -20,7 +21,7 @@ def period(preset, mode="RANGE", **kwargs):
 
 
 def test_timezone_rollover_month_leap_year_and_fiscal_year():
-    # UTC March 1 is March 2 in Seoul.
+    # 이 사례에서 세계 표준시 3월 1일은 서울 시각으로 3월 2일이다.
     assert period("TODAY").date_from == date(2026, 3, 2)
     assert period("THIS_MONTH").date_to == date(2026, 3, 31)
     year = period("THIS_YEAR")

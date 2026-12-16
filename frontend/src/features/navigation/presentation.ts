@@ -1,3 +1,4 @@
+// 경로별 아이콘과 안내 문구를 한곳에서 관리해 메뉴와 본문 설명을 맞춘다.
 import { BookOpen, Bot, Building2, ClipboardList, FileInput, Home, ListChecks, ReceiptText, Settings2, Table2, type LucideIcon } from "lucide-react";
 export const routeIcons: Record<string, LucideIcon> = {
   "/": Home, "/companies": Building2, "/onboarding": ListChecks, "/imports": FileInput,

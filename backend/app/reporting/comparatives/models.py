@@ -1,4 +1,4 @@
-"""Relational comparative statement versions and display-only reclassifications."""
+"""비교제표 버전과 장부 금액에 영향을 주지 않는 표시 재분류를 저장한다."""
 
 from datetime import datetime
 from decimal import Decimal

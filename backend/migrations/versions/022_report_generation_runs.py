@@ -1,4 +1,4 @@
-"""Track immutable report source and generation state.
+"""보고서 생성 작업과 고정 원천을 추적한다.
 
 Revision ID: 022_report_generation_runs
 Revises: 021_opening_ar_ap_promotion

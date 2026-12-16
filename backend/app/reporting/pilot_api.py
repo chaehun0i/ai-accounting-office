@@ -1,3 +1,4 @@
+# 회사와 기간을 기준으로 시범 운영 검사 요청과 검토 결과 조회를 연결한다.
 from typing import Literal
 from uuid import UUID
 

@@ -1,3 +1,4 @@
+// 현금흐름표 생성 전에 화면에서 확인한 마감과 제표 원천이 일치해야 한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cashGenerationPayload, cashIssueLabel, cashLineLabel, type CashBridge, type CashPreflight } from "../src/features/reporting/cash-flow-model.ts";

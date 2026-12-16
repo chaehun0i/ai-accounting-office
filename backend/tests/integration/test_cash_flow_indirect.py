@@ -1,4 +1,4 @@
-"""PostgreSQL bridge lifecycle: mappings, locked sources, provenance and blocking."""
+"""간접법 조정 규칙의 매핑과 잠금, 원천 추적 및 차단을 검증한다."""
 
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -238,15 +238,15 @@ def test_rule_company_scope_permissions_and_immutable_v1(api_client, auth_servic
         api_client.get(
             "/cash-flow/indirect-bridge", headers=writer, params={"period_id": period_id}
         ).status_code
-        == 404  # revoked membership is masked as an inaccessible company
+        == 404  # 접근이 회수된 사용자가 회사의 존재 여부를 알아낼 수 없도록 한다.
     )
 
 
 def test_closed_ledger_non_cash_ar_ap_bridge(api_client, auth_service):
     owner, writer, payload, connection = prepare(api_client, auth_service)
     review = reviewer(api_client, owner, connection)
-    # Default AR/AP are subledger control accounts; this fixture exercises explicit
-    # ledger-only WC sources without bypassing their closing reconciliation.
+    # 기본 채권·채무 계정은 보조원장과 대사해야 한다. 이 검증에서는
+    # 마감 대사를 우회하지 않고 원장에만 기록된 운전자본 계정을 따로 지정한다.
     for code, name, kind, line in (
         ("BRIDGE_AR", "Bridge receivable", "ASSET", "ASSET_ACCOUNTS"),
         ("BRIDGE_AP", "Bridge payable", "LIABILITY", "LIABILITY_ACCOUNTS"),

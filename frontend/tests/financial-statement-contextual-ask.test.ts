@@ -1,3 +1,4 @@
+// 제표에서 회계팀에 질문할 때 현재 제표와 원천의 범위를 유지하는지 검증한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {

@@ -1,3 +1,4 @@
+// 금액과 업무 키의 원문 보존, 파생값 편집 제한 및 법인번호 표시 조건을 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cellKey, conflictKey, isEditable, isVisible, mergeKey, type Field } from "../src/features/onboarding/model.ts";

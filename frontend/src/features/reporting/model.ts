@@ -1,3 +1,4 @@
+// 제표 묶음과 개별 표시 행을 구분해 해당 기간의 재무제표를 구성한다.
 export type Period = { id: string; start_date: string; end_date: string; status: string; close_version: number };
 export type StatementSet = {
   id: string; period_id: string; closing_run_id: string; close_version: number;

@@ -1,3 +1,4 @@
+# 세무 사실 변경과 검토 이력 기록을 같은 세션에서 처리한다.
 from typing import Self
 
 from app.accounting.transactions.infrastructure.unit_of_work import TransactionSQLAlchemyUnitOfWork

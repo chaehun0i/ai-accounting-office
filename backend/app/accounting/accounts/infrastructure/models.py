@@ -1,3 +1,4 @@
+# 현재 계정과 변경 이력을 나누어 저장해 설정 변경 전후를 추적한다.
 from datetime import datetime
 from uuid import UUID
 

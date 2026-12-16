@@ -234,7 +234,7 @@ class CashFlowRepository:
         )
 
     def lock_configuration(self, company: UUID) -> None:
-        """Serialize rule insertion and snapshot creation, including empty rule sets."""
+        """기존 규칙이 없어도 규칙 등록과 제표 확정을 순서대로 처리한다."""
         self.session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
             {"key": f"cash-flow:{company}"},

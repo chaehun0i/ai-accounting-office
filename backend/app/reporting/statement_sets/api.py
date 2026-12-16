@@ -1,3 +1,4 @@
+# 세트 생성 가능 여부와 과거 확정 이력, 독립 검토 요청을 구분한다.
 from typing import Literal
 from uuid import UUID
 

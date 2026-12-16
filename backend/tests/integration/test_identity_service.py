@@ -1,3 +1,4 @@
+# 가입과 로그인 후 세션 갱신 시 이전 인증 수단의 재사용 여부를 확인한다.
 from datetime import timedelta
 from uuid import uuid4
 

@@ -1,4 +1,4 @@
-"""Company-scoped equity classification and immutable SCE facts."""
+"""회사별 자본 분류와 자본변동표 확정 시점의 값을 보존한다."""
 
 from datetime import date, datetime
 from decimal import Decimal

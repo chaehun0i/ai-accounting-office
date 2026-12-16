@@ -1,3 +1,4 @@
+// 비교 대상 기간과 표시 재분류를 검토하고 승인된 비교제표를 확인한다.
 "use client";
 
 import Link from "next/link";

@@ -1,3 +1,4 @@
+# 회사별 파일 접근 범위와 저장된 원본의 덮어쓰기 방지를 검증한다.
 from pathlib import Path
 from uuid import uuid4
 

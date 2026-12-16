@@ -1,3 +1,4 @@
+# 전표와 분개 행을 한 작업 단위에서 읽고 저장하는 데 필요한 인터페이스다.
 from datetime import date
 from typing import Protocol
 from uuid import UUID

@@ -1,3 +1,4 @@
+# 로컬 환경에서 화면과 API가 내부 서비스 이름으로 통신하도록 구성한다.
 name: ai-accounting-office
 services:
   backend:

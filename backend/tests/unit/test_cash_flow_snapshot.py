@@ -1,4 +1,4 @@
-"""Both cash equations must reconcile exactly before any snapshot is inserted."""
+"""두 현금흐름 대사식이 모두 일치해야 확정본을 저장할 수 있는지 검증한다."""
 
 from dataclasses import replace
 from decimal import Decimal

@@ -1,3 +1,4 @@
+// 브라우저의 /api 요청만 백엔드로 전달한다. 접속 정보나 경로가 섞인 주소는 거부한다.
 import type { NextConfig } from "next";
 
 const origin = process.env.BACKEND_API_ORIGIN ?? "http://127.0.0.1:8000";

@@ -1,3 +1,4 @@
+# 회사 초대의 생성 요청과 목록에 공개할 요약 정보를 분리한다.
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID

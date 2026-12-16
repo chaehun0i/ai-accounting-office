@@ -1,4 +1,4 @@
-"""Report exports preserve a typed dataset across all supported formats."""
+"""출력 형식이 달라도 보고서 원천의 값과 자료형에 따른 표현이 유지되는지 검증한다."""
 
 from io import BytesIO
 

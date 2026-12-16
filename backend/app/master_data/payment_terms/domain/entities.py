@@ -1,3 +1,4 @@
+# 결제 기한을 계산할 때 적용할 규칙과 기준값을 함께 표현한다.
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID, uuid4

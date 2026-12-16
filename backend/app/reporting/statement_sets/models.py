@@ -1,3 +1,4 @@
+# 제표 세트의 버전과 해당 버전을 생성한 요청을 연결해 재시도를 추적한다.
 from datetime import datetime
 from uuid import UUID
 

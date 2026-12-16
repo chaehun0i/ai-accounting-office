@@ -1,3 +1,4 @@
+# 회계 작업과 승인·감사 이력을 함께 기록하는 데 필요한 저장소 경계다.
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID

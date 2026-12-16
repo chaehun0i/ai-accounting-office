@@ -1,3 +1,4 @@
+// 거래 생성 권한과 확정한 원천의 식별자·버전·해시가 함께 필요한지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canPromote, promotionCommand } from "../src/features/imports/promotion.ts";

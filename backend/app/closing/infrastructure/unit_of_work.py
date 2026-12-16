@@ -1,3 +1,4 @@
+# 마감 원천 검사와 기간 상태 변경에 같은 데이터베이스 세션을 사용한다.
 from typing import Self
 from uuid import UUID
 

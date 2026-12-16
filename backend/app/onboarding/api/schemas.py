@@ -1,3 +1,4 @@
+# 기초 설정 단계의 입력값과 변경 요청 형식을 검증한다.
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal

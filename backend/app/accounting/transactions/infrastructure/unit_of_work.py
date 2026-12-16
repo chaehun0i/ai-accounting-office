@@ -1,3 +1,4 @@
+# 거래와 연결된 회계 원천을 같은 세션에서 확인해 변경 도중의 불일치를 방지한다.
 from typing import Self
 from uuid import UUID
 

@@ -1,3 +1,4 @@
+# 실제 데이터베이스와 마이그레이션 상태를 읽는 준비성 검사를 확인한다.
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text

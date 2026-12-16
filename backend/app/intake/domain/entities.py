@@ -1,3 +1,4 @@
+# 파일 단위 가져오기 기록과 거래로 전환할 개별 행을 구분한다.
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID

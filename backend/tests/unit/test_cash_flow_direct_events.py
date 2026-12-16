@@ -1,4 +1,4 @@
-"""Cash-leg allocation must be explicit and exact for complex journals."""
+"""복합 전표의 현금 분개가 명시적으로 배분되고 합계가 정확히 맞는지 검증한다."""
 
 from datetime import date
 from decimal import Decimal

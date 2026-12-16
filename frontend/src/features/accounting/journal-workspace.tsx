@@ -1,3 +1,4 @@
+// 초안 편집과 승인·기표 단계를 구분하고 기표 후 장부 조회로 연결한다.
 "use client";
 import Link from "next/link";
 import { periodLink } from "@/features/reporting/journey";

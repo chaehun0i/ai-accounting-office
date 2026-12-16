@@ -1,3 +1,4 @@
+# 기초잔액 가져오기 한 건과 계정별 잔액 행을 연결해 원천을 추적한다.
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID

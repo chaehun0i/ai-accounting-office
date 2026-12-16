@@ -1,3 +1,4 @@
+# 필드 단위 입력 오류와 요청 전체의 실패를 일관된 응답 형식으로 전달한다.
 import logging
 from uuid import uuid4
 

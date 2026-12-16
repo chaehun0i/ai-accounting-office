@@ -131,7 +131,7 @@ class CashFlowClassificationModel(UUIDPrimaryKey, Base):
 
 
 class CashFlowAllocationModel(UUIDPrimaryKey, Base):
-    """Evidence-backed pairing for a cash leg in a complex posted journal."""
+    """복합 기표 전표의 현금 분개와 상대 분개를 증빙에 근거해 연결한다."""
 
     __tablename__ = "cash_flow_allocations"
 
@@ -184,7 +184,7 @@ class CashFlowAllocationModel(UUIDPrimaryKey, Base):
 
 
 class CashFlowNonCashDisclosureModel(UUIDPrimaryKey, Base):
-    """Verified POSTED debit/credit pair; no cash amount is created."""
+    """검증한 기표 전표의 차변·대변 쌍을 기록하며 현금 금액을 만들지 않는다."""
 
     __tablename__ = "cash_flow_non_cash_disclosures"
 
@@ -278,7 +278,7 @@ class CashFlowDisposalSourceModel(UUIDPrimaryKey, Base):
 
 
 class CashFlowPolicyModel(UUIDPrimaryKey, Base):
-    """Append-only company-specific presentation policy history."""
+    """회사별 현금흐름 표시 정책을 수정할 때마다 새 이력을 추가한다."""
 
     __tablename__ = "cash_flow_policies"
 

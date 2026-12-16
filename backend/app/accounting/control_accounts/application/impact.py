@@ -1,4 +1,4 @@
-"""Deterministic facts used to gate and revalidate role changes."""
+"""역할 변경 가능 여부를 결정하고 실행 직전에 다시 확인할 근거를 산출한다."""
 
 import hashlib
 import json
@@ -85,8 +85,8 @@ def assess_impact(
             continue
         for code in _REFERENCE_CODES:
             count = repository.reference_count(code, company_id, account_id)
-            # Existing postings and subledger/reconciliation references make a
-            # role reassignment unsafe. Target usage is visible and digest-bound.
+            # 기표 내역이나 보조원장·대사 참조가 있으면 역할 변경이 위험하다.
+            # 대상 계정의 사용 내역도 검토자에게 보여 주고 검증 해시에 포함한다.
             blocking = subject == "CURRENT" and account_id != target_account_id and count > 0
             facts.append(ImpactFact(code, subject, count, blocking))
     payload = {

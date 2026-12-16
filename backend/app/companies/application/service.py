@@ -1,3 +1,4 @@
+# 요청 시점의 사용자 상태와 회사 소속을 확인한 뒤 회사별 업무 권한을 검사한다.
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
@@ -79,6 +80,7 @@ class CompanyService:
         target = uow.companies.membership(company_id, user_id)
         if target is None:
             raise ResourceNotFound()
+        # 일반 구성원 관리 경로에서 자기 권한이나 소유자·관리자의 권한을 바꿀 수 없다.
         if target.user_id == principal.user_id or target.role_code in {"OWNER", "ADMIN"}:
             raise AuthorizationDenied()
         if target.version != expected_version:

@@ -1,3 +1,4 @@
+# 데이터베이스 장애가 있어도 프로세스 생존과 요청 처리 가능 여부를 구분하는지 확인한다.
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient

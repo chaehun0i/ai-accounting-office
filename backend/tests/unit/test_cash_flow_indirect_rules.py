@@ -1,4 +1,4 @@
-"""Golden operating bridge: exact balances, explicit relations, no residual plug."""
+"""간접법 조정에 명시된 관계만 사용하고 잔여 차이를 임의로 채우지 않는지 확인한다."""
 
 from dataclasses import replace
 from datetime import date

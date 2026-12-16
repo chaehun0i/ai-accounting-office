@@ -256,7 +256,7 @@ class StatementService:
     def metric_source(
         self, actor: Principal, company: UUID, period_id: UUID
     ) -> tuple[StatementSet, StatementView, StatementView]:
-        """Read the latest CLOSED version and both statements in one transaction."""
+        """한 트랜잭션에서 최신 마감 버전과 두 제표를 함께 읽는다."""
         with self.factory() as uow:
             require_company(uow, actor, company, "financial_statement.read")
             period = uow.periods.get(company_id=company, resource_id=period_id)

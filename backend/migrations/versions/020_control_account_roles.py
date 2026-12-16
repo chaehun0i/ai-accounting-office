@@ -1,4 +1,4 @@
-"""Relational company control account role mapping and approval requests.
+"""회사별 통제계정 역할을 명시적으로 연결한다.
 
 Revision ID: 020_control_account_roles
 Revises: 019_account_changes
@@ -39,7 +39,7 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("version >= 1", name="ck_control_account_mappings_version"),
     )
-    # Existing BANK/CARD assignments are explicit data. Never infer AR/AP from account names.
+    # 기존 은행·카드 지정값은 유지하고 계정명으로 채권·채무 역할을 추정하지 않는다.
     op.execute(
         sa.text("""
         INSERT INTO control_account_mappings (id, company_id, role, account_id, version, updated_at)
@@ -51,8 +51,8 @@ def upgrade() -> None:
                  AND b.control_account_type=a.control_account_type) = 1
     """)
     )
-    # Versioned template IDs are explicit catalog evidence. Pick one primary
-    # AR/AP account per company; legacy secondary accounts remain historical.
+    # 버전이 확인된 서식 식별자를 근거로 회사별 채권·채무의 대표 계정을 정한다.
+    # 기존 보조 계정은 과거 거래를 추적할 수 있도록 보존한다.
     op.execute(
         sa.text("""
         WITH candidates AS (
@@ -74,9 +74,9 @@ def upgrade() -> None:
         FROM candidates WHERE priority = 1
     """)
     )
-    # Seed the remaining roles only when a versioned template account is
-    # unambiguous and has no other explicit mapping. CARD_CLEARING has no
-    # canonical template identity and remains unset.
+    # 나머지 역할은 서식에서 계정이 하나로 결정되고
+    # 기존 명시적 매핑과 겹치지 않을 때만 초기화한다.
+    # 카드 정산 역할은 표준 계정이 정해지지 않아 비워 둔다.
     op.execute(
         sa.text("""
         WITH candidates AS (

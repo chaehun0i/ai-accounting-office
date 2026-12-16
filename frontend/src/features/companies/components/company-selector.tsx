@@ -1,3 +1,4 @@
+// 접근 가능한 회사 중 이후 업무 요청의 기준이 될 회사를 선택한다.
 "use client";
 
 import { useId, useState } from "react";

@@ -1,3 +1,4 @@
+// 기초 자본에서 기말까지 변동을 대사하고 차이가 발생한 전표 근거를 조회한다.
 "use client";
 
 import Link from "next/link";

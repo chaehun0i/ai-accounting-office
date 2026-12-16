@@ -1,3 +1,4 @@
+// 선택한 기간의 마감 차단 사유를 확인하고 조정·검사·승인 업무로 연결한다.
 "use client";
 
 import Link from "next/link";

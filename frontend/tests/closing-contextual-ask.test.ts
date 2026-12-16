@@ -1,3 +1,4 @@
+// 결산 질문이 선택한 기간과 검사 근거를 유지하는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {

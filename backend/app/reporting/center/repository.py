@@ -1,4 +1,4 @@
-"""Company-scoped relational report run persistence."""
+"""회사의 범위 안에서 보고서 생성 요청과 결과를 저장하고 조회한다."""
 
 from dataclasses import dataclass
 from datetime import date, datetime

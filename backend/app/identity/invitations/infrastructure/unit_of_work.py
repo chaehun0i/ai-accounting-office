@@ -1,3 +1,4 @@
+# 초대 상태 변경과 회사 구성원 등록을 한 트랜잭션으로 묶는다.
 from typing import Self
 
 from app.companies.infrastructure.unit_of_work import CompanySQLAlchemyUnitOfWork

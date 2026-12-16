@@ -1,1 +1,1 @@
-"""Deterministic financial metrics derived from approved statement snapshots."""
+"""승인된 제표 원천에 정해진 산식을 적용해 재무지표를 계산한다."""

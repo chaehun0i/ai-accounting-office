@@ -88,7 +88,7 @@ class RuntimeAudit:
             return value
 
     def reviewable(self, actor: Principal, company: UUID, run: UUID) -> RunRead:
-        """Only the requester with current proposal permissions may inspect a pending candidate."""
+        """현재 제안 조회 권한을 가진 요청자만 대기 중인 제안을 확인할 수 있다."""
         with self.factory() as uow:
             for permission in (
                 "journal.read",

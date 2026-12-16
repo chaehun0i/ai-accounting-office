@@ -1,3 +1,4 @@
+// 현재 회사의 회계기간을 기준으로 마감 검사와 승인 절차를 시작한다.
 "use client";
 
 import { Suspense } from "react";

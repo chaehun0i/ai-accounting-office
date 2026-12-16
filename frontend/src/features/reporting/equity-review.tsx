@@ -1,3 +1,4 @@
+// 선택한 자본변동표의 확정본과 해당 버전의 검토 결정을 함께 보여 준다.
 "use client";
 
 import Link from "next/link";

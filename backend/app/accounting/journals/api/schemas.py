@@ -1,3 +1,4 @@
+# 입력할 전표 행과 저장 후 식별자가 부여된 전표 행을 구분한다.
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal

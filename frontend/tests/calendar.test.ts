@@ -1,3 +1,4 @@
+// 거래와 전표의 기본 날짜가 고정된 예시 날짜가 아닌 현재 달력 날짜를 따르는지 확인한다.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {currentYearRange,localDate} from "../src/shared/calendar.ts";

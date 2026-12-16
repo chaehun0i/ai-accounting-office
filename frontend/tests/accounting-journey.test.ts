@@ -1,3 +1,4 @@
+// 전표에서 마감과 승인본 내보내기로 이동할 때 원천 식별자를 유지하는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { approvedReportLink, journalLink, periodLink, readJourney } from "../src/features/reporting/journey.ts";

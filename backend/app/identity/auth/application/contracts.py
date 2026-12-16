@@ -1,3 +1,4 @@
+# 사용자 확인과 세션 관리를 한 인증 작업 안에서 수행하는 계약이다.
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID

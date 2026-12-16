@@ -1,3 +1,4 @@
+# 회사별 관리 항목의 정의와 전표에 사용할 수 있는 항목을 조회·변경한다.
 from dataclasses import asdict
 from typing import Annotated
 from uuid import UUID

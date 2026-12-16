@@ -1,3 +1,4 @@
+# 회사별 거래처와 하위 참조를 함께 조회하고 저장한다.
 import builtins
 from dataclasses import asdict
 from uuid import UUID

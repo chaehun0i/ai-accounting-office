@@ -1,4 +1,4 @@
-"""Explicit accounting policies and Decimal-only straight-line calculations."""
+"""명시된 회계 정책에 따라 Decimal로 정액법 상각액을 계산한다."""
 
 import calendar
 from datetime import date
@@ -37,10 +37,10 @@ def validate_asset(value: FixedAsset) -> None:
 
 
 def cumulative_depreciation(asset: FixedAsset, policy: AssetPolicy, through: date) -> Decimal:
-    """Monthly schedule, with an optional first-month day fraction and residual cap.
+    """잔존가치 아래로 내려가지 않도록 월별 누계 상각액을 계산한다.
 
-    DAILY allocates the initial month by actual days; the outstanding fraction is
-    caught up in the final month. NEXT_MONTH starts on the next calendar month.
+    DAILY는 첫 달의 실제 사용 일수 비율을 적용하고 마지막 달에 남은 금액을 반영한다.
+    NEXT_MONTH는 사용 개시일이 속한 달의 다음 달부터 상각한다.
     """
     validate_asset(asset)
     if policy.proration not in ("MONTHLY", "DAILY") or policy.acquisition_month not in (
@@ -57,6 +57,8 @@ def cumulative_depreciation(asset: FixedAsset, policy: AssetPolicy, through: dat
         return Decimal("0.0000")
     months = (through.year - start.year) * 12 + through.month - start.month + 1
     basis = asset.acquisition_cost - asset.residual_value
+    # 첫 달을 일할 계산했다면 남은 일수만큼 마지막 달까지 상각한다.
+    # 상각 종료 시에는 반올림 잔액을 남기지 않고 상각 대상 원가 전액을 반환한다.
     if months >= asset.useful_life_months + (policy.proration == "DAILY" and start.day > 1):
         return basis
     elapsed = Decimal(months)

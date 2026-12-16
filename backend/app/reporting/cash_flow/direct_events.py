@@ -1,4 +1,4 @@
-"""Deterministic cash-leg pairing; ambiguous journals require evidence-backed allocation."""
+"""현금 분개와 상대 분개를 연결한다. 대응이 모호하면 증빙을 갖춘 배분이 필요하다."""
 
 from collections import defaultdict
 from datetime import date
@@ -29,13 +29,13 @@ def direct_events(
     classes: dict[UUID, CashClassification],
     allocations: tuple[CashAllocation, ...],
 ) -> tuple[tuple[CashEvent, ...], str | None]:
-    """Return all events for one journal or a blocking code; never return a partial allocation."""
+    """전표의 모든 현금흐름을 반환하거나 차단 사유를 반환한다. 일부만 집계하지 않는다."""
     cash = [fact for fact in facts if fact.account_id in cash_accounts]
     other = [fact for fact in facts if fact.account_id not in cash_accounts]
     if not cash:
         return (), None
     if not other and sum((_signed(fact) for fact in cash), ZERO) == ZERO:
-        return (), None  # cash-to-cash transfer
+        return (), None  # 현금 계정 간 내부 이체
     if len(cash) == 1 and len(other) == 1 and not allocations:
         cash_fact, other_fact = cash[0], other[0]
         if _signed(cash_fact) != -_signed(other_fact):

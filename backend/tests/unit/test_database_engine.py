@@ -1,3 +1,4 @@
+# 엔진 생성만으로 연결하거나 접속 정보가 노출되지 않는지 검증한다.
 import importlib
 from unittest.mock import patch
 

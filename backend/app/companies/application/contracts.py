@@ -1,3 +1,4 @@
+# 회사와 구성원 권한을 함께 조회하고 변경할 수 있는 저장소 계약이다.
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID

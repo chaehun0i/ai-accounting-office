@@ -1,4 +1,4 @@
-"""Read frozen members for both the approved-set viewer and report rendering."""
+"""승인 세트 화면과 보고서 생성에 같은 확정 제표를 제공한다."""
 
 from sqlalchemy import select
 

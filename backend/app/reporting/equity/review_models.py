@@ -1,3 +1,4 @@
+# 자본변동표의 특정 확정본에 대한 검토자와 검토 결과를 기록한다.
 from datetime import datetime
 from uuid import UUID
 

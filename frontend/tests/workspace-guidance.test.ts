@@ -1,3 +1,4 @@
+// 입력률만으로 준비 완료를 추정하거나 조회 전용 사용자에게 입력을 요구하지 않는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { workspaceGuidance, sectionStatus } from "../src/features/onboarding/workspace-guidance.ts";

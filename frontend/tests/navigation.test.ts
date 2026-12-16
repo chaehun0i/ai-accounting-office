@@ -1,3 +1,4 @@
+// 메뉴와 업무 경로가 같은 화면을 가리키고 권한 조건을 따르는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canVisit, officeRoutes } from "../src/features/navigation/routes.ts";

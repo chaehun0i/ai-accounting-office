@@ -1,3 +1,4 @@
+# 소스보다 의존성 명세를 먼저 복사해 코드만 바뀌면 기존 설치 계층을 재사용한다.
 FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app

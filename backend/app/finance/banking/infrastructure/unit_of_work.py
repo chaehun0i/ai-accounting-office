@@ -1,3 +1,4 @@
+# 은행·카드 원천과 대사 결과를 같은 트랜잭션에서 처리한다.
 from typing import Self
 
 from app.finance.banking.infrastructure.repository import BankingRepository

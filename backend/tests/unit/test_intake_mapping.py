@@ -1,3 +1,4 @@
+# 같은 열 별칭과 모호한 후보에 대해 일관된 매핑 결과가 나오는지 검증한다.
 from app.intake.domain.canonical_fields import SourceType, normalize, suggest
 
 

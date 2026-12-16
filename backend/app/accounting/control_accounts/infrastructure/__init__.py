@@ -1,1 +1,1 @@
-"""Relational persistence for control account changes."""
+"""통제계정 변경 요청과 승인 근거를 관계형 테이블에 저장한다."""

@@ -1,4 +1,4 @@
-"""Pin the five supported statements without changing accounting snapshots."""
+"""기존 제표 확정본을 변경하지 않고 다섯 제표의 버전을 하나의 세트로 고정한다."""
 
 import re
 from typing import Any

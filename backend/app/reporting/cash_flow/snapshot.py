@@ -1,4 +1,4 @@
-"""Frozen relational cash flow response contracts and exact reconciliation gate."""
+"""현금흐름표 확정본의 응답 형식과 저장 전 대사 조건을 정의한다."""
 
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -109,7 +109,7 @@ class CashDrilldown:
 
 
 def require_reconciled(preflight: CashPreflight, bridge: IndirectBridge) -> None:
-    """Never tolerate, round, or plug a difference before freezing the result."""
+    """확정 전 차이를 반올림하거나 보정하지 않고 정확히 일치하는지 검사한다."""
     values = (
         preflight.opening_cash,
         preflight.closing_cash,

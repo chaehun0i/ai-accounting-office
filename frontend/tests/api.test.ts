@@ -1,3 +1,4 @@
+// 파일을 올릴 때 브라우저가 지정한 multipart 경계를 보존하고 인증 정보와 회사 범위를 함께 전달하는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { request } from "../src/shared/api.ts";

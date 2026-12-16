@@ -1,4 +1,4 @@
-"""Independent approval and execution of a company control account change."""
+"""통제계정 변경을 요청자와 독립적으로 승인하고 실행한다."""
 
 import hashlib
 import re
@@ -24,7 +24,7 @@ class ControlAccountApproval:
 
     @staticmethod
     def _current(uow: MasterUnitOfWork, company: UUID, request_id: UUID) -> RequestView:
-        # All transitions lock the company first, then the request and the mapping.
+        # 교착을 피하려고 모든 상태 전이에서 회사, 요청, 매핑 순서로 잠근다.
         uow.control_accounts.lock_company(company)
         change = uow.control_accounts.request(company, request_id, lock=True)
         if change is None:
@@ -147,7 +147,7 @@ class ControlAccountApproval:
                 raise VersionConflict()
             if change.status != "APPROVED":
                 raise StateConflict()
-            # The approver may execute, but the requester may never consume an approval.
+            # 승인자는 실행할 수 있지만 요청자는 자신의 요청을 실행할 수 없다.
             if change.requester_id == actor.user_id:
                 raise AuthorizationDenied()
             self._assert_fresh(uow, company, change)

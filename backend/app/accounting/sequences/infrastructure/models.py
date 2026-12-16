@@ -1,3 +1,4 @@
+# 전표 번호를 발급할 때 사용할 순번을 전표 자체와 분리해 관리한다.
 from datetime import datetime
 from uuid import UUID
 

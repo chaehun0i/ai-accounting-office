@@ -1,3 +1,4 @@
+# 현금흐름 원천과 적용 정책을 같은 세션에서 읽고 생성 결과를 함께 저장한다.
 from typing import Self
 
 from app.reporting.cash_flow.repository import CashFlowRepository

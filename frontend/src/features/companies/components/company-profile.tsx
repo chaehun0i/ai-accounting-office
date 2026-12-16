@@ -1,3 +1,4 @@
+// 선택한 회사의 등록 정보를 확인하고 변경 내용을 저장한다.
 "use client";
 import { useState, type FormEvent } from "react";
 import { authenticatedRequest } from "@/features/auth/session";

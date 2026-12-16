@@ -1,3 +1,4 @@
+# 현재 역할 매핑 조회값과 변경 요청에서 지정하는 대상 계정을 구분한다.
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field

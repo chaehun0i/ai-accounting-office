@@ -1,3 +1,4 @@
+// 입출금 내역과 장부의 대사 후보를 비교해 사용자가 연결 근거를 확인하도록 한다.
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";

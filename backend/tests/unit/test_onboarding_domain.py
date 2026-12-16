@@ -1,3 +1,4 @@
+# 온보딩 항목의 조건부 필수 여부와 금액 입력 규칙을 검증한다.
 from decimal import Decimal
 
 import pytest

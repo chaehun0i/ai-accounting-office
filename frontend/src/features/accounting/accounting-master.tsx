@@ -1,3 +1,4 @@
+// 회계 설정 초기화에 필요한 기준과 계정과목표를 한 화면에서 관리한다.
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";

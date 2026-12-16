@@ -1,3 +1,4 @@
+// 질문 실행과 세부 처리 단계를 분리해 답변의 원천을 추적한다.
 export type Period = {
   id: string;
   start_date: string;

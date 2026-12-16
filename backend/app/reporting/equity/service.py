@@ -1,4 +1,4 @@
-"""Verified journal classifications and deterministic equity roll-forward."""
+"""검증한 전표 분류를 바탕으로 기초 자본에서 기말 자본까지 변동을 대사한다."""
 
 import re
 from collections import defaultdict

@@ -1,3 +1,4 @@
+# 현재 적용된 계정 연결과 승인 대기 중인 변경 요청을 별개로 관리한다.
 from datetime import datetime
 from uuid import UUID
 

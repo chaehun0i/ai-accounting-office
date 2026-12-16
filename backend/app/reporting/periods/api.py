@@ -1,4 +1,4 @@
-"""Read-only resolution of company-specific report dates."""
+"""회사 설정에 따른 조회 시작일과 종료일을 계산한다."""
 
 from dataclasses import asdict
 from datetime import UTC, date, datetime

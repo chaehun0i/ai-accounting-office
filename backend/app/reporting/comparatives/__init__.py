@@ -1,1 +1,1 @@
-"""Comparative financial statement application module."""
+"""서로 다른 기간의 재무제표를 같은 표시 기준으로 비교한다."""

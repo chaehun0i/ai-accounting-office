@@ -1,4 +1,4 @@
-"""Add explicit company cash scope and counterpart activity mappings.
+"""현금흐름표의 현금 범위와 상대 계정 분류를 회사별로 지정한다.
 
 Revision ID: 024_cash_flow_foundation
 Revises: 023_report_artifacts

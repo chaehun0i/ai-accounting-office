@@ -1,3 +1,4 @@
+# 초대 권한을 담은 값이 추적 로그에 그대로 남지 않는지 확인한다.
 import logging
 
 from app.core.logging import SensitivePathFilter

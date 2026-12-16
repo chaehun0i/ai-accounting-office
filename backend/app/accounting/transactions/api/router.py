@@ -1,3 +1,4 @@
+# 원거래 조회와 상태 변경 요청에 회사 범위와 현재 사용자의 권한을 전달한다.
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
 from typing import Annotated

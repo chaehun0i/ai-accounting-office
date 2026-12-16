@@ -1,3 +1,4 @@
+# 테넌트와 회사, 사용자 소속을 연결해 회사마다 다른 권한을 저장한다.
 from datetime import date, datetime
 from uuid import UUID
 

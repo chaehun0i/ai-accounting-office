@@ -1,3 +1,4 @@
+# 세무 프로필과 대상 기간을 선택하고 원천 등록 및 검토자료 생성을 요청한다.
 from typing import Annotated
 from uuid import UUID
 

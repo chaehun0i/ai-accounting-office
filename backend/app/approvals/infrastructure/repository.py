@@ -1,3 +1,4 @@
+# 회사별 승인 근거를 조회하고 결정 및 감사 이력을 저장한다.
 from dataclasses import asdict
 from datetime import datetime
 from uuid import UUID, uuid4

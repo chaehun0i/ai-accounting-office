@@ -1,3 +1,4 @@
+# 여러 테이블이 같은 식별자와 시각 기록 방식을 사용하도록 공통 열을 정의한다.
 from datetime import datetime
 from uuid import UUID, uuid4
 

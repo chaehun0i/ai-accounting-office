@@ -1,3 +1,4 @@
+# 매출·매입 문서와 원거래 연결을 한 번에 처리하는 데 필요한 계약이다.
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID

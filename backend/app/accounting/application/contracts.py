@@ -1,3 +1,4 @@
+# 회계 설정을 변경할 때 계정·기간·초기 서식을 함께 참조하는 데 필요한 저장소 계약이다.
 import builtins
 from typing import Protocol
 from uuid import UUID

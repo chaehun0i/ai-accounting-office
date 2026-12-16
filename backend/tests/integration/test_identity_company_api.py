@@ -1,3 +1,4 @@
+# 가입부터 인증 복구와 로그아웃까지 사용자와 회사 접근 상태를 확인한다.
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 

@@ -1,3 +1,4 @@
+# 통제계정 보호 위반과 기존 요청 키의 잘못된 재사용을 구별한다.
 from app.contracts.errors import ApplicationError
 
 

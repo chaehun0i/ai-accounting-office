@@ -1,4 +1,4 @@
-"""Company reporting week policy.
+"""회사별 보고 기간의 주 시작 기준을 추가한다.
 
 Revision ID: 018_report_period_policy
 Revises: 017_accounting_agent_queries

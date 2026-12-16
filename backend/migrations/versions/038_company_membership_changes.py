@@ -1,4 +1,4 @@
-"""Append-only membership decisions."""
+"""회사 구성원의 권한 변경 결정을 이력으로 누적한다."""
 
 import sqlalchemy as sa
 from alembic import op

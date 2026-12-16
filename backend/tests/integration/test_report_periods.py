@@ -1,4 +1,4 @@
-"""Report date resolution uses persisted company settings and authorization."""
+"""보고 기간을 결정할 때 저장된 회사 설정과 접근 권한을 적용하는지 검증한다."""
 
 from datetime import date
 

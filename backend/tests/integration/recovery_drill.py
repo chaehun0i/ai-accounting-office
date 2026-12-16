@@ -1,4 +1,4 @@
-"""Run explicitly against a fresh recovery drill DB and an isolated Docker cluster."""
+"""별도의 훈련 데이터베이스와 격리된 도커 환경에서 복원을 검증한다."""
 
 import json
 import os
@@ -27,7 +27,7 @@ def test_recovery_drill(api_client, auth_service, tmp_path, db_engine):
     test_equity_statement.test_equity_rollforward_uses_prior_bs_and_current_is(
         api_client, auth_service, False
     )
-    # A separate company's original intake file also has to survive.
+    # 다른 회사의 원본 가져오기 파일도 그대로 복원되어야 한다.
     headers, _ = setup(api_client, auth_service)
     upload(api_client, headers)
     connection.commit()

@@ -1,3 +1,4 @@
+# 원천 검증 후 금액 정밀도와 원본 행 식별자가 유지되는지 확인한다.
 from decimal import Decimal
 
 import pytest

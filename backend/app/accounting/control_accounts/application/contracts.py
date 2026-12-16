@@ -1,4 +1,4 @@
-"""Application boundary for company-scoped control account persistence."""
+"""회사별 통제계정 매핑을 읽고 저장하는 데 필요한 계약을 정의한다."""
 
 from collections.abc import Sequence
 from datetime import datetime

@@ -1,4 +1,4 @@
-"""Identical first rule writes replay across independent PostgreSQL connections."""
+"""독립된 PostgreSQL 연결에서 동일한 첫 규칙 등록을 요청해도 결과가 재사용되는지 확인한다."""
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

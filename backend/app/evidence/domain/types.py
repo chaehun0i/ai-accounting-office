@@ -1,3 +1,4 @@
+# 증빙 분류를 고정된 값으로 관리해 등록과 조회에서 같은 기준을 사용한다.
 from enum import StrEnum
 
 

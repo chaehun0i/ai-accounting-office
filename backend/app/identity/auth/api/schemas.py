@@ -1,3 +1,4 @@
+# 회원 등록과 로그인에서 요구하는 자격 증명 입력을 분리한다.
 from datetime import datetime
 from uuid import UUID
 

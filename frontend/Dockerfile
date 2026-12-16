@@ -1,3 +1,4 @@
+# 컨테이너에서 사용할 백엔드 주소를 빌드 시점의 요청 전달 설정에 반영한다.
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1

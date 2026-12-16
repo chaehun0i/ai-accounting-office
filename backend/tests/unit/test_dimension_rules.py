@@ -1,3 +1,4 @@
+# 관리 항목의 잘못된 정의가 전표에 사용되기 전에 거부되는지 확인한다.
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from uuid import uuid4

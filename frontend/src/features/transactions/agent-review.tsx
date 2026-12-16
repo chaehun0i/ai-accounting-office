@@ -1,3 +1,4 @@
+// 전표 제안의 검토 근거를 확인하고 사람이 선택한 제안만 초안 작성으로 넘긴다.
 "use client";
 
 import Link from "next/link";

@@ -1,3 +1,4 @@
+# 같은 회사의 전표와 분개 행을 연결해 조회하고 변경 대상 전표를 잠근다.
 from dataclasses import asdict
 from datetime import date
 from typing import cast
@@ -179,6 +180,7 @@ class JournalRepository:
             )
             .values(**data)
         )
+        # 버전이 달라 전표 본문을 갱신하지 못했다면 분개 행과 증빙도 교체하면 안 된다.
         if cast(CursorResult[object], result).rowcount != 1:
             return False
         if replace_lines:

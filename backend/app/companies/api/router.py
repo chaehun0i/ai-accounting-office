@@ -1,3 +1,4 @@
+# 현재 사용자가 접근할 수 있는 회사 목록과 회사별 구성원 관리 요청을 처리한다.
 from typing import Annotated
 from uuid import UUID
 

@@ -1,4 +1,4 @@
-"""Evidence-backed complex cash allocation through the PostgreSQL API boundary."""
+"""복합 현금 전표가 증빙을 근거로 배분되는지 PostgreSQL과 API를 거쳐 검증한다."""
 
 from decimal import Decimal
 from uuid import UUID, uuid4

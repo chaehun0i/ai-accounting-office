@@ -1,4 +1,4 @@
-"""Append-only independent review for SCE snapshots."""
+"""재무제표 세트에 포함된 제표 버전과 독립 승인 이력을 보존한다."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -1,4 +1,4 @@
-"""Only a human-confirmed request can export an independently approved revision."""
+"""사람이 생성 요청을 확인한 경우에만 독립 승인된 버전을 내보낸다."""
 
 from datetime import date
 from typing import Literal

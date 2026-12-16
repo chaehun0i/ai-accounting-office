@@ -1,3 +1,4 @@
+# 온보딩 작업 현황을 조회하고 입력·확정 요청을 담당 서비스로 연결한다.
 from dataclasses import asdict
 from typing import Annotated
 from uuid import UUID

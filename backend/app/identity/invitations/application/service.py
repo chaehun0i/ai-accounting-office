@@ -1,3 +1,4 @@
+# 회사 초대 발급과 수락 과정에서 요청자 권한과 초대 유효성을 확인한다.
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta

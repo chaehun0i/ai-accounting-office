@@ -1,4 +1,4 @@
-"""Exercise the Pilot after the existing accounting journey produces a real Export."""
+"""회계 업무를 거쳐 실제 보고서가 생성된 뒤 시범 운영 결과를 검증한다."""
 
 from datetime import UTC, datetime
 from unittest.mock import patch
@@ -25,8 +25,8 @@ def exercise_pilot(client, owner, writer, reviewer, period, report, connection):
     saved = request(client, writer, path, payload)
     assert saved.status_code == 201 and saved.json()["status"] == "BLOCKED", saved.text
 
-    # This reporting fixture starts at initialized accounting. Mark onboarding as completed
-    # to model the already-tested onboarding handoff without changing any ledger entries.
+    # 이 시나리오는 회계 초기화 이후부터 시작한다. 장부에 추가 분개를 만들지 않고
+    # 별도로 검증한 온보딩 완료 상태를 재현한다.
     with Session(connection, join_transaction_mode="create_savepoint") as seed:
         seed.execute(
             update(OnboardingSessionModel)

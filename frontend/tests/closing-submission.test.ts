@@ -1,3 +1,4 @@
+// 이전 결산 실행을 선택했거나 검사 결과가 오래되었으면 승인 인계를 차단하는지 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canSubmitReviewedClosing } from "../src/features/closing/submission-readiness.ts";

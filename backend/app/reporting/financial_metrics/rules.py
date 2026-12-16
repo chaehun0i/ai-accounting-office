@@ -1,4 +1,4 @@
-"""Versioned formulas for metrics supported by the current BS/IS taxonomy."""
+"""현재 재무상태표와 손익계산서의 항목 체계에 맞는 산식을 버전별로 관리한다."""
 
 from dataclasses import dataclass
 from decimal import Decimal
@@ -37,7 +37,7 @@ class Metric:
 
 
 def calculate(lines: dict[str, Decimal]) -> tuple[Metric, ...]:
-    """Keep unrounded Decimal facts; a missing denominator is never treated as zero."""
+    """반올림 전 Decimal 값을 유지하고 분모 누락과 분모가 0인 경우를 구분한다."""
     result = []
     for formula in FORMULAS:
         numerator = lines[formula.numerator]

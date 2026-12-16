@@ -1,4 +1,4 @@
-"""Company scoped endpoints for Notes readiness, generation and provenance."""
+"""회사별 주석 생성 조건과 생성 결과, 원천 근거를 조회한다."""
 
 from typing import Annotated
 from uuid import UUID

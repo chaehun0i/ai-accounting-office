@@ -1,1 +1,1 @@
-"""Company-scoped control account role mappings."""
+"""회사별 통제계정과 업무 역할의 연결을 관리한다."""

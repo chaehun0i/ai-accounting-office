@@ -1,4 +1,4 @@
-"""Deterministic report datasets rendered into PDF, XLSX or UTF-8 CSV."""
+"""동일한 보고서 자료를 PDF, XLSX 또는 UTF-8 CSV로 변환한다."""
 
 import csv
 from dataclasses import dataclass
@@ -44,7 +44,7 @@ def render_xlsx(document: ReportDocument) -> bytes:
     data = workbook.create_sheet("Dataset")
     data.append(document.columns)
     for row in document.rows:
-        # Decimal facts remain strings; Excel's 15-digit float limit cannot alter them.
+        # 엑셀의 숫자 정밀도 제한으로 유효 숫자가 사라지지 않도록 금액은 문자열로 유지한다.
         data.append(row)
     for title, columns, rows in document.sections:
         sheet = workbook.create_sheet(title)

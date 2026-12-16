@@ -1,3 +1,4 @@
+# 회원 등록과 로그인 결과를 인증 응답으로 바꾸고 세션 갱신·종료 요청을 처리한다.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response

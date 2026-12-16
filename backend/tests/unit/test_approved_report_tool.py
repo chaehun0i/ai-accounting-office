@@ -1,4 +1,4 @@
-"""A model/transport cannot opt into human-confirmed report commands."""
+"""모델이나 전송 계층이 보고서 생성에 필요한 사람의 확인을 대신할 수 없음을 검증한다."""
 
 from types import SimpleNamespace
 from uuid import uuid4

@@ -1,3 +1,4 @@
+# 기표 내역의 변화가 통제계정 변경 영향 해시에 반영되는지 확인한다.
 from types import SimpleNamespace
 from uuid import uuid4
 

@@ -1,1 +1,1 @@
-"""Structured, source-backed financial statement disclosures."""
+"""재무제표 주석 항목과 해당 항목을 뒷받침하는 원천을 연결한다."""

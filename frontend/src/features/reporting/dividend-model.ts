@@ -1,3 +1,4 @@
+// 배당 결의와 지급에 사용할 원천 후보 및 차단 사유를 구분한다.
 export type DividendSource = {
   journal_id: string; journal_no: string | null; entry_date: string;
   description: string; amount: string; approval_id: string; evidence_ids: string[];

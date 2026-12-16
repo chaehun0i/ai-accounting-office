@@ -1,3 +1,4 @@
+# 자료형을 정규화한 뒤에도 기존 전표와 마감 원천의 해시가 유지되는지 확인한다.
 import hashlib
 import json
 from datetime import UTC, date, datetime

@@ -1,3 +1,4 @@
+// 업무를 시작할 회사를 선택하고 회사 정보와 팀 접근 권한을 관리한다.
 "use client";
 import { CompanySelector } from "@/features/companies/components/company-selector";
 import { CompanyTeam } from "@/features/companies/components/company-team";

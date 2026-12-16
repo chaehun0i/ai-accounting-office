@@ -1,1 +1,1 @@
-"""Control account commands and impact assessment."""
+"""통제계정 변경 명령과 기존 거래에 미치는 영향을 다룬다."""

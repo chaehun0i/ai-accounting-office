@@ -1,3 +1,4 @@
+# 파일 업로드와 검토 후 확정에 필요한 명령별 입력 조건을 정의한다.
 from datetime import datetime
 from uuid import UUID
 

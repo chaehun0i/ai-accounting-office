@@ -1,7 +1,7 @@
-"""Reproducible synthetic accounting release checks on an isolated test database.
+"""격리된 테스트 데이터베이스에서 합성 회계자료로 출시 전 검사를 재현한다.
 
-This is not a real-customer shadow-accounting sign-off. Existing tests own
-transactions and remain unchanged; no expected values or assertions are relaxed.
+실제 고객 장부 대사 승인을 뜻하지 않는다. 트랜잭션 관리는 기존 테스트에 맡기며
+기댓값이나 검증 조건을 완화하지 않는다.
 """
 
 import argparse

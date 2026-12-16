@@ -1,4 +1,4 @@
-"""Run, inspect and hand off isolated recovery drills as an OS-authorized operator."""
+"""운영체제 권한을 가진 운영자가 격리 복구 훈련을 실행하고 결과를 조회·인계한다."""
 
 import argparse
 import json
@@ -86,7 +86,7 @@ def main() -> None:
     store = RecoveryDrills(args.db)
     try:
         if args.command == "run":
-            # Reject a history-store path in the inputs before opening SQLite.
+            # 이력 저장소가 훈련 입력 안에 있으면 SQLite가 파일을 열기 전에 거부한다.
             if any(
                 store.path.resolve().is_relative_to(path.resolve())
                 for path in (args.bundle, args.source_storage)

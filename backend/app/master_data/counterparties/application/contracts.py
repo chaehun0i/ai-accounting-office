@@ -1,3 +1,4 @@
+# 거래처 본문과 하위 정보를 회사 단위로 조회하는 계약이다.
 import builtins
 from typing import Protocol
 from uuid import UUID

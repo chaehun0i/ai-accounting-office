@@ -1,3 +1,4 @@
+# 회사별 회계 기준과 표시 설정을 개별 전표와 분리한다.
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID, uuid4

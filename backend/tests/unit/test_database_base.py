@@ -1,3 +1,4 @@
+# 공통 데이터베이스 기반이 업무 테이블에 의존하지 않고 제약 이름을 일관되게 만드는지 확인한다.
 import subprocess
 import sys
 

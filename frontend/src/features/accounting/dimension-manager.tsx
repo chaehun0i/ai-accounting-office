@@ -1,3 +1,4 @@
+// 전표에 사용할 관리 항목의 분류와 세부 값을 구분해 관리한다.
 "use client";
 import { loadDimensionGroups } from "./dimension-queries";
 

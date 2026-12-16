@@ -1,4 +1,4 @@
-"""Explicit race drill in a fresh disposable PostgreSQL test database."""
+"""폐기 가능한 새 PostgreSQL 데이터베이스에서 구성원 변경 요청의 경합을 재현한다."""
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
