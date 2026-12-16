@@ -43,6 +43,8 @@ R = TypeVar("R", bound=BaseModel)
 
 
 class TaxService:
+    """회사별 세무 원천을 등록하고 검토자료를 구성한다. 신고나 납부는 수행하지 않는다."""
+
     def __init__(self, factory: Callable[[], TaxUnitOfWork]) -> None:
         self.factory = factory
 
@@ -70,13 +72,16 @@ class TaxService:
         if not key.strip() or len(key) > 100:
             raise InvalidInput()
         values = payload.model_dump(mode="json")
-        # Preserve fingerprints of commands recorded before revision checks.
+        # 버전 검증 도입 전에 저장된 요청도 재시도할 수 있도록 빈 버전 필드는
+        # 요청 지문에서 뺀다. 신규 등록을 명시한 0은 지문에 남긴다.
         for field in ("expected_transaction_version", "expected_fact_revision"):
             if values.get(field) is None:
                 values.pop(field, None)
         fingerprint = digest(values)
         with self.factory() as uow:
             require_company(uow, actor, company, permission)
+            # 재시도에도 현재 권한을 적용한다. 같은 회사의 중복 요청이 동시에
+            # 새 차수를 만들지 않도록 잠금 안에서 이전 실행 결과부터 확인한다.
             uow.tax.lock(company)
             old = uow.tax.command(company, actor.user_id, code, key)
             models = {
@@ -86,6 +91,7 @@ class TaxService:
                 "withholding": WithholdingModel,
             }
             if old:
+                # 같은 키와 내용이면 정정 차수가 이미 바뀌었어도 최초 결과를 반환한다.
                 if old.fingerprint != fingerprint:
                     raise StateConflict()
                 identifier = getattr(old, f"{code}_id")
@@ -255,6 +261,7 @@ class TaxService:
         )
 
     def validate_for_agent(self, actor: Principal, company: UUID, period_id: UUID) -> Preparation:
+        """검증한 원천의 해시와 요청자를 도구 실행 이력에 남긴다. 사람의 승인을 대신하지 않는다."""
         with self.factory() as uow:
             require_company(uow, actor, company, "tax.read")
             uow.tax.lock(company)
@@ -280,6 +287,7 @@ class TaxService:
         payload: VatCreate | WithholdingCreate,
         tax_type: str,
     ) -> tuple["Transaction", int]:
+        """회사와 기간에 속한 원거래를 검증하고 다음 세무 사실 차수를 반환한다."""
         period = uow.tax.get(TaxPeriodModel, company, period_id)
         transaction = uow.transactions.get(company, payload.transaction_id, lock=True)
         if period is None or transaction is None:
@@ -299,6 +307,7 @@ class TaxService:
             company, "evidence", payload.evidence_id
         ):
             raise ResourceNotFound()
+        # 같은 거래라도 부가세 분류와 원천세 지급자료는 각자 정정 이력을 관리한다.
         vat, withholding = uow.tax.facts(company)
         old = next(
             (
@@ -314,6 +323,8 @@ class TaxService:
             else None
         )
         current = old.revision if old else 0
+        # 원거래가 그대로여도 다른 담당자가 세무 자료만 먼저 정정할 수 있다.
+        # 차수 생략은 최초 등록에만 허용하며, 정정으로 귀속 기간을 옮길 수 없다.
         if (expected or 0) != current or (old and old.period_id != period_id):
             raise VersionConflict()
         return transaction, current + 1

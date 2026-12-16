@@ -1,3 +1,4 @@
+// 원거래 버전과 세무 사실의 정정 차수는 서로 독립적으로 바뀐다.
 type Source = {
   id: string; revision: number; transaction_id: string; transaction_version: number;
   evidence_id: string | null; source_digest: string; rule_reference: string;
@@ -14,6 +15,11 @@ export type PaymentFact = Source & {
 };
 export type Fact = VatFact | PaymentFact;
 
+/**
+ * 거래 유형별로 검토자가 대조할 항목을 구성한다.
+ * 큰 금액의 소수 자릿수가 손실되지 않도록 서버가 보낸 금액 문자열을 그대로 쓴다.
+ * 공제 여부나 순지급액을 화면에서 다시 판단하거나 계산하지 않는다.
+ */
 export function reviewRows(fact: Fact): [string, string][] {
   if ("tax_category" in fact) return [
     ["거래 구분", fact.direction === "INFLOW" ? "매출" : "매입"],

@@ -99,16 +99,19 @@ class WithholdingCreate(Input):
 
 
 class VatRequest(VatCreate):
+    # 부가세 등록 시 원거래 버전과 세무 사실의 정정 차수를 구분한다.
     expected_transaction_version: int | None = Field(default=None, ge=1)
     expected_fact_revision: int | None = Field(default=None, ge=0)
 
 
 class WithholdingRequest(WithholdingCreate):
+    # 원천세 지급자료를 정정할 때는 검토한 세무 사실의 차수를 함께 보낸다.
     expected_transaction_version: int | None = Field(default=None, ge=1)
     expected_fact_revision: int | None = Field(default=None, ge=0)
 
 
 class FactRead(Input):
+    # 검토자가 정정 이력과 당시 원거래를 대조하는 데 필요한 공통 정보다.
     id: UUID
     revision: int
     period_id: UUID

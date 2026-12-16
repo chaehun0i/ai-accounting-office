@@ -29,6 +29,7 @@ function SourceForm({ companyId, path, title, children, saved }: Props) {
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
     const body = JSON.stringify(values, (_, value) => value === "" ? null : value);
+    // 저장 성공을 확인하기 전까지 같은 내용은 같은 키로 재시도한다. 정정값이나 차수가 바뀌면 새 요청이다.
     const command = retry.current?.body === body ? retry.current : { body, key: crypto.randomUUID() };
     retry.current = command;
     setBusy(true);
@@ -94,6 +95,7 @@ export function FactForm({ companyId, periodId, vat, candidates, facts, saved }:
 }) {
   const [transaction, select] = useState("");
   const selected = candidates.find(row => row.id === transaction);
+  // 거래 목록에서 고르지 않고 식별자를 직접 입력해도 기존 검토값과 차수를 찾아야 한다.
   const previous = facts.find(row => row.transaction_id === transaction.trim().toLowerCase());
   const sale = previous && "tax_category" in previous ? previous : undefined;
   const payment = previous && "income_type" in previous ? previous : undefined;
@@ -118,8 +120,10 @@ export function FactForm({ companyId, periodId, vat, candidates, facts, saved }:
       <datalist id="known-facts">{facts.map(row =>
         <option key={row.id} value={row.transaction_id}>기존 자료 · revision {row.revision}</option>)}</datalist>
     </>}
+    {/* 거래를 바꾸면 입력란을 다시 만들어 직전 거래의 금액과 증빙이 남지 않게 한다. */}
     <fieldset key={transaction}>
       <legend>{previous ? `정정 대상 · revision ${previous.revision}` : "신규 자료"}</legend>
+      {/* 0은 최초 등록 요청이다. 서버에 이미 자료가 있으면 덮어쓰지 않고 충돌로 처리한다. */}
       <input type="hidden" name="expected_fact_revision" value={previous?.revision ?? 0} />
       {selected && <input type="hidden" name="expected_transaction_version" value={selected.version} />}
       {vat ? <>

@@ -50,7 +50,9 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
     return () => { active = false; };
   }, [companyId, path, revision]);
 
+  // 파일 생성 이력과 사람의 검토 기록을 구분한다. 원천이 달라지면 이전 검토는 유효하지 않다.
   const reviewed = history.some(event => !event.format && event.source_digest === source?.source_digest);
+  // 인공지능이 미리 확인한 자료와 현재 원천이 다르면 다시 검증한 후에만 생성한다.
   const stale = agent && source && previewDigest !== source.source_digest;
   const packageBlocked = !source?.package_source_valid || !!stale;
 
@@ -183,6 +185,7 @@ export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { c
     }
     setError("");
     setPreview(null);
+    // 먼저 보낸 요청이 늦게 끝나더라도 최신 검증 결과를 덮어쓰지 않도록 순서를 기록한다.
     const invocation = ++request.current;
     try {
       const result = await authenticatedRequest<Preview>(
