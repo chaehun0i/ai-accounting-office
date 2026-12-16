@@ -1,4 +1,4 @@
-"""Back up or restore one accounting database and its referenced local objects."""
+"""한 회계 데이터베이스와 그 원천이 참조하는 로컬 파일을 함께 백업하거나 복원한다."""
 
 import argparse
 import hashlib
@@ -25,7 +25,7 @@ MANIFEST = "manifest.json"
 
 
 class RecoveryError(RuntimeError):
-    """An operator-safe recovery failure."""
+    """운영자에게 안전하게 표시할 수 있는 복구 실패를 나타낸다."""
 
     def __init__(
         self, message: str, code: str = "RECOVERY_VALIDATION_REJECTED"
@@ -209,7 +209,7 @@ def backup(container: str, database: str, storage: Path, output: Path) -> dict:
             copy_objects(storage, staging / "objects", files)
     finally:
         engine.dispose()
-    # Source inventory is observational: writers may have produced new files since the snapshot.
+    # 백업 시점 이후 새 파일이 생길 수 있으므로 현재 원본 목록은 참고용으로만 쓴다.
     unreferenced = len(storage_inventory(storage).keys() - files.keys())
     data = {
         "version": 1,
@@ -226,7 +226,7 @@ def backup(container: str, database: str, storage: Path, output: Path) -> dict:
         os.fsync(stream.fileno())
     receipt = file_record(staging / MANIFEST)["sha256"]
     validate_bundle(staging, receipt)
-    # Reserve the final name atomically. A failed or interrupted publication has no manifest.
+    # 최종 이름을 원자적으로 선점한다. 게시를 끝내지 못한 백업에는 명세를 남기지 않는다.
     output.mkdir(mode=0o700)
     for name in (DUMP, "objects", MANIFEST):
         (staging / name).rename(output / name)

@@ -1,3 +1,4 @@
+# 백엔드 패키지의 실행 의존성과 개발용 검사 도구를 구분해 관리한다.
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"

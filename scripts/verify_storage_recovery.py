@@ -1,4 +1,4 @@
-"""Copy the local object store into a new archive and restore without overwriting files."""
+"""로컬 파일 저장소를 새 백업에 복사하고 기존 파일을 덮어쓰지 않고 복원한다."""
 
 import argparse
 import hashlib

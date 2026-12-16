@@ -1,4 +1,4 @@
-"""Build and query a local, code-only Graphify map of tracked backend sources."""
+"""추적 중인 백엔드 코드만으로 로컬 의존 관계 지도를 만들고 조회한다."""
 
 import argparse
 import json
