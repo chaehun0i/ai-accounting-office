@@ -1,4 +1,4 @@
-"""Tax preparation remains company-scoped and cannot become filing-ready without rules."""
+"""세무자료의 회사 격리와 검증된 규칙 없이는 신고 준비를 완료할 수 없다는 조건을 확인한다."""
 
 from hashlib import sha256
 from uuid import uuid4
@@ -136,9 +136,21 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(
     assert first.status_code == 201, first.text
     assert api_client.post(path, headers=headers, json=payload).json()["id"] == first.json()["id"]
     headers["Idempotency-Key"] = "vat-fact-2"
+    # 최초 등록과 달리 정정에는 담당자가 실제로 검토한 차수가 필요하다.
+    missing = api_client.post(path, headers=headers, json=payload)
+    assert missing.status_code == 409
+    payload["expected_fact_revision"] = first.json()["revision"]
     corrected = api_client.post(path, headers=headers, json={**payload, "reason_code": "CORRECTED"})
     assert corrected.status_code == 201, corrected.text
     assert corrected.json()["revision"] == 2
+    # 다른 요청 키로 이전 차수를 다시 저장하면 먼저 끝난 정정을 덮어쓰게 된다.
+    stale_edit = api_client.post(
+        path, headers={**headers, "Idempotency-Key": "other-edit"}, json=payload
+    )
+    assert stale_edit.status_code == 409
+    # 응답 유실로 같은 요청을 재전송한 경우에는 새 차수 대신 기존 결과를 돌려준다.
+    replay = api_client.post(path, headers=headers, json={**payload, "reason_code": "CORRECTED"})
+    assert replay.json() == corrected.json()
     preparation = api_client.get(f"/tax/periods/{period.json()['id']}/preparation", headers=headers)
     assert preparation.status_code == 200, preparation.text
     assert len(preparation.json()["vat_items"]) == 1
@@ -316,7 +328,7 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(
     next_fact = api_client.post(
         path,
         headers={**headers, "Idempotency-Key": "new-source"},
-        json={**payload, "reason_code": "UPDATED"},
+        json={**payload, "reason_code": "UPDATED", "expected_fact_revision": 2},
     )
     assert next_fact.status_code == 201, next_fact.text
     stale = api_client.post(

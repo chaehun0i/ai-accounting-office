@@ -9,7 +9,7 @@ import { FactForm, SetupForms, type Candidate } from "./source-forms";
 
 type TaxPeriod = { id: string; tax_type: "VAT" | "WITHHOLDING"; period_start: string; period_end: string };
 type Check = { code: string; severity: string; source_id: string | null };
-type Fact = { id: string; revision: number; transaction_id: string; evidence_id: string | null; source_digest: string };
+import { reviewRows, type Fact } from "./facts";
 type Preparation = {
   candidates: Candidate[];
   source_digest: string; status: string; package_source_valid: boolean; checks: Check[]; vat_items: Fact[]; withholding_items: Fact[];
@@ -50,7 +50,9 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
     return () => { active = false; };
   }, [companyId, path, revision]);
 
+  // 파일 생성 이력과 사람의 검토 기록을 구분한다. 원천이 달라지면 이전 검토는 유효하지 않다.
   const reviewed = history.some(event => !event.format && event.source_digest === source?.source_digest);
+  // 인공지능이 미리 확인한 자료와 현재 원천이 다르면 다시 검증한 후에만 생성한다.
   const stale = agent && source && previewDigest !== source.source_digest;
   const packageBlocked = !source?.package_source_valid || !!stale;
 
@@ -117,11 +119,17 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       {stale && <p role="alert">원천이 변경됐습니다. 세무자료 검증을 다시 요청하세요.</p>}
       {!agent && company.permissions.includes("tax.treatment.propose") &&
         <FactForm companyId={companyId} periodId={period.id} vat={period.tax_type === "VAT"}
-          candidates={source.candidates} saved={() => { setSource(null); refresh(value => value + 1); }} />}
+          candidates={source.candidates} facts={[...source.vat_items, ...source.withholding_items]}
+          saved={() => { setSource(null); refresh(value => value + 1); }} />}
       <details><summary>거래·증빙 근거</summary>
         <ul>{[...source.vat_items, ...source.withholding_items].map(fact => <li key={fact.id}>
           세무 원천 {fact.id} · revision {fact.revision} · 거래 {fact.transaction_id} · 증빙 {fact.evidence_id ?? "누락"}
-          <br /><code>{fact.source_digest}</code>
+          <dl>{reviewRows(fact).map(([label, value]) =>
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            <dt>등록된 검토 근거</dt><dd>{fact.rule_reference}</dd>
+            <dt>거래 버전</dt><dd>{fact.transaction_version}</dd>
+            <dt>거래 digest</dt><dd><code>{fact.source_digest}</code></dd>
+          </dl>
         </li>)}</ul>
       </details>
       <p>{reviewed ? "현재 원천의 검토가 기록됐습니다." : "세무 검토자 권한으로 현재 검토 항목 확인을 기록하세요."}</p>
@@ -177,6 +185,7 @@ export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { c
     }
     setError("");
     setPreview(null);
+    // 먼저 보낸 요청이 늦게 끝나더라도 최신 검증 결과를 덮어쓰지 않도록 순서를 기록한다.
     const invocation = ++request.current;
     try {
       const result = await authenticatedRequest<Preview>(
