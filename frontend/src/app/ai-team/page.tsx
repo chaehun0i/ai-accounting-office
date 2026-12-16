@@ -16,7 +16,8 @@ function AIPage() {
   const params = useSearchParams();
   const context = parseAskContext(params);
   return <CompanyPage href="/ai-team">{company =>
-    <><AccountingQueryWorkspace key={askContextKey(company.id, context)} company={company} context={context} />
+    <>{company.permissions.includes("period.read") &&
+      <AccountingQueryWorkspace key={askContextKey(company.id, context)} company={company} context={context} />}
     {company.permissions.includes("tax.read") && <TaxWorkspace key={company.id} company={company} agent />}</>
   }</CompanyPage>;
 }

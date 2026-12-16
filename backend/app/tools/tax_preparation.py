@@ -20,7 +20,7 @@ class TaxValidation(BaseModel):
 def definition(service: TaxService) -> ToolDefinition:
     def handler(context: ToolContext, raw: BaseModel) -> BaseModel:
         period = PeriodInput.model_validate(raw)
-        source = service.preparation(context.principal, context.company_id, period.period_id)
+        source = service.validate_for_agent(context.principal, context.company_id, period.period_id)
         return Result[TaxValidation](
             as_of=date.today(),
             warnings=["세무사 검토자료 준비용입니다."],
@@ -58,6 +58,7 @@ def package_definition(handoff: TaxHandoff) -> ToolDefinition:
             command.period_id,
             PreparationAction(expected_digest=command.expected_digest, format=command.format),
             command.idempotency_key,
+            via_agent=True,
         )
         return Result[PreparationEvent](as_of=event.created_at.date(), data=event)
 

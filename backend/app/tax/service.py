@@ -15,15 +15,19 @@ from app.tax.contracts import (
     Preparation,
     Profile,
     ProfileCreate,
+    TransactionSource,
     Vat,
     VatCreate,
+    VatRequest,
     Withholding,
     WithholdingCreate,
+    WithholdingRequest,
 )
 from app.tax.models import (
     TaxCommandModel,
     TaxPeriodModel,
     TaxProfileModel,
+    TaxToolTraceModel,
     VatModel,
     WithholdingModel,
 )
@@ -60,7 +64,10 @@ class TaxService:
     ) -> R:
         if not key.strip() or len(key) > 100:
             raise InvalidInput()
-        fingerprint = digest(payload.model_dump(mode="json"))
+        values = payload.model_dump(mode="json")
+        if values.get("expected_transaction_version") is None:
+            values.pop("expected_transaction_version", None)
+        fingerprint = digest(values)
         with self.factory() as uow:
             require_company(uow, actor, company, permission)
             uow.tax.lock(company)
@@ -180,7 +187,7 @@ class TaxService:
                         direction=transaction.direction,
                         created_by=actor.user_id,
                         created_at=uow.now(),
-                        **payload.model_dump(),
+                        **payload.model_dump(exclude={"expected_transaction_version"}),
                     )
                 )
             )
@@ -224,7 +231,7 @@ class TaxService:
                         net_amount=net,
                         created_by=actor.user_id,
                         created_at=uow.now(),
-                        **payload.model_dump(),
+                        **payload.model_dump(exclude={"expected_transaction_version"}),
                     )
                 )
             )
@@ -240,6 +247,24 @@ class TaxService:
             create,
         )
 
+    def validate_for_agent(self, actor: Principal, company: UUID, period_id: UUID) -> Preparation:
+        with self.factory() as uow:
+            require_company(uow, actor, company, "tax.read")
+            uow.tax.lock(company)
+            source = self.preparation_in(uow, company, period_id)
+            uow.tax.add(
+                TaxToolTraceModel(
+                    id=uuid4(),
+                    company_id=company,
+                    period_id=period_id,
+                    actor_id=actor.user_id,
+                    source_digest=source.source_digest,
+                    created_at=uow.now(),
+                    tool_code="tax.preparation.validate",
+                )
+            )
+            return source
+
     @staticmethod
     def _source(
         uow: TaxUnitOfWork,
@@ -252,6 +277,11 @@ class TaxService:
         transaction = uow.transactions.get(company, payload.transaction_id, lock=True)
         if period is None or transaction is None:
             raise ResourceNotFound()
+        if isinstance(payload, (VatRequest, WithholdingRequest)) and (
+            payload.expected_transaction_version is not None
+            and payload.expected_transaction_version != transaction.version
+        ):
+            raise StateConflict()
         if (
             period.tax_type != tax_type
             or not period.period_start <= transaction.transaction_date <= period.period_end
@@ -275,31 +305,49 @@ class TaxService:
 
     def preparation(self, actor: Principal, company: UUID, period_id: UUID) -> Preparation:
         with self.factory() as uow:
-            require_company(uow, actor, company, "tax.read")
+            access = require_company(uow, actor, company, "tax.read")
             uow.tax.lock(company)
-            return self.preparation_in(uow, company, period_id)
+            return self.preparation_in(
+                uow,
+                company,
+                period_id,
+                include_transactions="transaction.read" in access.permissions,
+            )
 
     @staticmethod
-    def preparation_in(uow: TaxUnitOfWork, company: UUID, period_id: UUID) -> Preparation:
+    def preparation_in(
+        uow: TaxUnitOfWork, company: UUID, period_id: UUID, *, include_transactions: bool = False
+    ) -> Preparation:
         period = uow.tax.get(TaxPeriodModel, company, period_id)
         if period is None:
             raise ResourceNotFound()
         vat, withholding = uow.tax.facts(company)
-        return prepare(
+        transactions = uow.tax.transactions(company, period.period_start, period.period_end)
+        result = prepare(
             Period.model_validate(period),
             uow.tax.profiles(company),
             vat,
             withholding,
-            uow.tax.transactions(company, period.period_start, period.period_end),
+            transactions,
         )
+        if include_transactions:
+            result.candidates = tuple(
+                TransactionSource.model_validate(row)
+                for row in transactions
+                if row.status == "READY_FOR_ACCOUNTING"
+                and (
+                    period.tax_type == "VAT" or (row.direction == "OUTFLOW" and row.counterparty_id)
+                )
+            )
+        return result
 
 
 from app.accounting.transactions.domain.entities import Transaction  # noqa: E402
 
 
-class _VatCommand(VatCreate):
+class _VatCommand(VatRequest):
     period_id: UUID
 
 
-class _WithholdingCommand(WithholdingCreate):
+class _WithholdingCommand(WithholdingRequest):
     period_id: UUID

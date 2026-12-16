@@ -205,6 +205,38 @@ class TaxCommandModel(UUIDPrimaryKey, Base):
     )
 
 
+class TaxToolTraceModel(UUIDPrimaryKey, Base):
+    __tablename__ = "tax_tool_traces"
+    company_id: Mapped[UUID]
+    period_id: Mapped[UUID]
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    source_digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+    tool_code: Mapped[str] = mapped_column(String(40))
+    package_id: Mapped[UUID | None]
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["company_id", "period_id"],
+            ["tax_periods.company_id", "tax_periods.id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "period_id", "source_digest", "package_id"],
+            [
+                "tax_preparation_events." + field
+                for field in ("company_id", "period_id", "source_digest", "id")
+            ],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("package_id"),
+        CheckConstraint(
+            "(tool_code = 'tax.preparation.validate' AND package_id IS NULL) OR "
+            "(tool_code = 'tax.preparation.package.create' AND package_id IS NOT NULL)",
+            name="target",
+        ),
+    )
+
+
 class TaxPreparationEventModel(UUIDPrimaryKey, Base):
     __tablename__ = "tax_preparation_events"
 
@@ -230,6 +262,9 @@ class TaxPreparationEventModel(UUIDPrimaryKey, Base):
             ondelete="RESTRICT",
         ),
         UniqueConstraint("company_id", "actor_id", "idempotency_key"),
+        UniqueConstraint(
+            "company_id", "period_id", "source_digest", "id", name="uq_tax_event_source"
+        ),
         CheckConstraint(
             "(format IS NULL AND storage_object_id IS NULL AND file_sha256 IS NULL) OR "
             "(format IS NOT NULL AND format IN ('CSV', 'XLSX', 'PDF') "

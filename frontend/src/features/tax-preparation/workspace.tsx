@@ -5,11 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { authenticatedRequest } from "@/features/auth/session";
 import type { Company } from "@/features/companies/selection-state";
 import { ApiError } from "@/shared/api";
+import { FactForm, SetupForms, type Candidate } from "./source-forms";
 
 type TaxPeriod = { id: string; tax_type: "VAT" | "WITHHOLDING"; period_start: string; period_end: string };
 type Check = { code: string; severity: string; source_id: string | null };
 type Fact = { id: string; revision: number; transaction_id: string; evidence_id: string | null; source_digest: string };
 type Preparation = {
+  candidates: Candidate[];
   source_digest: string; status: string; package_source_valid: boolean; checks: Check[]; vat_items: Fact[]; withholding_items: Fact[];
   sales_supply: string; purchase_supply: string; purchase_tax: string; output_tax: string; deductible_input_tax: string; net_payments: string; withholding_tax: string; local_tax: string;
 };
@@ -19,7 +21,14 @@ type Format = "CSV" | "PDF" | "XLSX";
 
 const explain = (error: unknown) => error instanceof ApiError ? error.message : "세무 검토자료를 처리하지 못했습니다.";
 
-function PreparationPanel({ companyId, period, canReview, agent }: { companyId: string; period: TaxPeriod; canReview: boolean; agent: boolean }) {
+type Trace = { id: string; actor_id: string; tool_code: string; source_digest: string; created_at: string; package_id: string | null };
+
+function PreparationPanel({ company, period, agent, previewDigest }: {
+  company: Company; period: TaxPeriod; agent: boolean; previewDigest?: string;
+}) {
+  const companyId = company.id;
+  const canReview = company.permissions.includes("tax.treatment.approve");
+  const [traces, setTraces] = useState<Trace[]>([]);
   const [source, setSource] = useState<Preparation | null>(null);
   const [history, setHistory] = useState<TaxEvent[]>([]);
   const [format, setFormat] = useState<Format>("XLSX");
@@ -34,14 +43,16 @@ function PreparationPanel({ companyId, period, canReview, agent }: { companyId: 
     Promise.all([
       authenticatedRequest<Preparation>(path, { headers }),
       authenticatedRequest<TaxEvent[]>(path + "/events", { headers }),
-    ]).then(([source, events]) => {
-      if (active) { setSource(source); setHistory(events); }
+      authenticatedRequest<Trace[]>(path + "/traces", { headers }),
+    ]).then(([source, events, traces]) => {
+      if (active) { setSource(source); setHistory(events); setTraces(traces); }
     }).catch(error => { if (active) setError(explain(error)); });
     return () => { active = false; };
   }, [companyId, path, revision]);
 
   const reviewed = history.some(event => !event.format && event.source_digest === source?.source_digest);
-  const packageBlocked = !source?.package_source_valid;
+  const stale = agent && source && previewDigest !== source.source_digest;
+  const packageBlocked = !source?.package_source_valid || !!stale;
 
   async function record(format: Format | null) {
     if (!source || busy) return;
@@ -102,7 +113,11 @@ function PreparationPanel({ companyId, period, canReview, agent }: { companyId: 
       <ul>{source.checks.map((check, index) => <li key={check.code + index}>
         {check.severity} · {check.code}{check.source_id && <> · <code>{check.source_id}</code></>}
       </li>)}</ul>
-      <Link href="/transactions">거래 및 증빙 확인</Link>
+      {company.permissions.includes("transaction.read") && <Link href="/transactions">거래 및 증빙 확인</Link>}
+      {stale && <p role="alert">원천이 변경됐습니다. 세무자료 검증을 다시 요청하세요.</p>}
+      {!agent && company.permissions.includes("tax.treatment.propose") &&
+        <FactForm companyId={companyId} periodId={period.id} vat={period.tax_type === "VAT"}
+          candidates={source.candidates} saved={() => { setSource(null); refresh(value => value + 1); }} />}
       <details><summary>거래·증빙 근거</summary>
         <ul>{[...source.vat_items, ...source.withholding_items].map(fact => <li key={fact.id}>
           세무 원천 {fact.id} · revision {fact.revision} · 거래 {fact.transaction_id} · 증빙 {fact.evidence_id ?? "누락"}
@@ -110,15 +125,21 @@ function PreparationPanel({ companyId, period, canReview, agent }: { companyId: 
         </li>)}</ul>
       </details>
       <p>{reviewed ? "현재 원천의 검토가 기록됐습니다." : "세무 검토자 권한으로 현재 검토 항목 확인을 기록하세요."}</p>
-      {!reviewed && canReview && <button type="button" disabled={busy} onClick={() => void record(null)}>검토 항목 확인 기록</button>}
+      {!reviewed && canReview && <button type="button" disabled={busy || !!stale} onClick={() => void record(null)}>검토 항목 확인 기록</button>}
       <label>형식 <select value={format} onChange={event => setFormat(event.target.value as Format)}>
         <option>XLSX</option><option>PDF</option><option>CSV</option>
       </select></label>
       <button type="button" disabled={busy || !reviewed || packageBlocked} onClick={() => void record(format)}>검토자료 생성</button>
     </>}
     <h3>검토 및 생성 이력</h3>
+    <details><summary>AI 회계팀 실행 근거</summary>
+      <ul>{traces.map(trace => <li key={trace.id}>
+        {trace.created_at} · {trace.tool_code} · 요청자 {trace.actor_id} · 원천 <code>{trace.source_digest}</code>
+        {trace.package_id && <> · 생성본 {trace.package_id}</>}
+      </li>)}</ul>
+    </details>
     <ul>{history.map(event => <li key={event.id}>
-      {event.created_at} · {event.format ?? "검토 기록"} · {event.actor_id} · {event.source_digest === source?.source_digest ? "현재 원천" : "이전 또는 미확인 원천"}
+      {event.created_at} · {event.format ?? "검토 기록"} · {event.id} · {event.actor_id} · {event.source_digest === source?.source_digest ? "현재 원천" : "이전 또는 미확인 원천"}
       {" · "}<code>{event.source_digest}</code>
       {event.format && <><br />SHA-256 <code>{event.file_sha256}</code>{" "}
         <button type="button" onClick={() => void download(event)}>다운로드</button></>}
@@ -134,6 +155,7 @@ export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { c
   const [error, setError] = useState("");
   const period = periods?.find(period => period.id === periodId);
   const request = useRef(0);
+  const [setupRevision, reload] = useState(0);
   const currentPreview = preview?.periodId === periodId ? preview.result : null;
 
   useEffect(() => {
@@ -142,7 +164,7 @@ export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { c
       .then(result => { if (active) setPeriods(result); })
       .catch(error => { if (active) setError(explain(error)); });
     return () => { active = false; };
-  }, [company.id]);
+  }, [company.id, setupRevision]);
 
   async function validate() {
     if (!period) return;
@@ -163,12 +185,17 @@ export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { c
       );
       if (invocation === request.current) setPreview({ periodId: period.id, result });
     } catch (error) {
-      setError(explain(error));
+      if (invocation === request.current) setError(explain(error));
     }
   }
 
   return <section>
     <h2>세무 검토자료 준비</h2>
+    {!agent && <SetupForms companyId={company.id} permissions={company.permissions} saved={id => {
+      setError("");
+      if (id) setPeriodId(id);
+      reload(value => value + 1);
+    }} />}
     <p>세무신고용 확정 서식이 아닌 검토자료 · 선택한 기간과 기등록 원천을 사용합니다.</p>
     {error && <p role="alert">{error}</p>}
     {periods === null && !error && <p role="status">세무 기간을 불러오는 중…</p>}
@@ -182,11 +209,17 @@ export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { c
       </option>)}
     </select></label>
     {agent && <form onSubmit={event => { event.preventDefault(); void validate(); }}>
-      <label>세무자료 요청 <input maxLength={500} value={question} onChange={event => setQuestion(event.target.value)}
+      <label>세무자료 요청 <input maxLength={500} value={question} onChange={event => {
+        request.current += 1;
+        setQuestion(event.target.value);
+        setPreview(null);
+        setError("");
+      }}
         placeholder="선택 기간 부가세 자료 정리해 줘" /></label>
       <button disabled={!period || !question.trim()}>검증 요청</button>
     </form>}
     {currentPreview && <p>{currentPreview.data.status} · 검토 항목 {currentPreview.data.checks.filter(check => check.severity !== "PASS").length}건 · <Link href={currentPreview.data.next_path}>세무 검토 화면</Link></p>}
-    {period && (!agent || currentPreview) && <PreparationPanel key={period.id} companyId={company.id} period={period} agent={agent} canReview={company.permissions.includes("tax.treatment.approve")} />}
+    {period && (!agent || currentPreview) && <PreparationPanel key={period.id + ":" + setupRevision}
+      company={company} period={period} agent={agent} previewDigest={currentPreview?.data.source_digest} />}
   </section>;
 }

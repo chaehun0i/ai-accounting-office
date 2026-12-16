@@ -6,6 +6,9 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from app.accounting.templates.infrastructure.seed import seed_default_coa
+from app.tax.handoff import TaxHandoff
+from app.tools.tax_preparation import definition, package_definition
+from tests.integration.test_agent_reporting_tools import runtime_for
 from tests.integration.test_onboarding import setup
 
 
@@ -78,7 +81,9 @@ def test_profile_period_retry_and_blocked_preparation(api_client):
     )
 
 
-def test_vat_correction_keeps_only_latest_revision_in_preparation(api_client, auth_service):
+def test_vat_correction_keeps_only_latest_revision_in_preparation(
+    api_client, auth_service, db_engine
+):
     _, connection = auth_service
     with Session(connection, join_transaction_mode="create_savepoint") as seed:
         seed_default_coa(seed)
@@ -122,6 +127,11 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(api_client, au
         "rule_reference": "수동 검토 대상",
     }
     headers["Idempotency-Key"] = "vat-fact-1"
+    outdated = api_client.post(
+        path, headers=headers, json={**payload, "expected_transaction_version": 2}
+    )
+    assert outdated.status_code == 409
+    payload["expected_transaction_version"] = transaction.json()["version"]
     first = api_client.post(path, headers=headers, json=payload)
     assert first.status_code == 201, first.text
     assert api_client.post(path, headers=headers, json=payload).json()["id"] == first.json()["id"]
@@ -151,6 +161,19 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(api_client, au
     base = f"/tax/periods/{period_id}/preparation"
     events = f"{base}/events"
     current = api_client.get(base, headers=headers).json()
+    assert current["candidates"][0]["id"] == transaction.json()["id"]
+    runtime = runtime_for(api_client, connection, db_engine)
+    services = api_client.app.state.services
+    runtime.registry.register(definition(services.tax))
+    runtime.registry.register(
+        package_definition(TaxHandoff(services.tax, services.report_center.storage))
+    )
+    preview = api_client.get(
+        "/agent/queries/tax-preparation", params={"period_id": period_id}, headers=headers
+    )
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["data"]["source_digest"] == current["source_digest"]
+    assert api_client.get(events, headers=headers).json() == []
     assert current["package_source_valid"] is True
     body = {"expected_digest": current["source_digest"]}
     assert (
@@ -178,6 +201,8 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(api_client, au
         f"/invitations/{invite.json()['invite_token']}/accept", headers=reviewer
     )
     assert accepted.status_code == 200, accepted.text
+    assert api_client.get(base, headers=reviewer).json()["candidates"] == []
+    assert api_client.post(events, headers=headers, json=body).status_code == 409
     reviewed = api_client.post(events, headers=reviewer, json=body)
     assert reviewed.status_code == 201, reviewed.text
     assert api_client.post(events, headers=reviewer, json=body).json() == reviewed.json()
@@ -201,6 +226,92 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(api_client, au
     assert corrected.json()["id"].encode() in files["CSV"][1]
     assert "세무신고용 확정 서식이 아닌 검토자료".encode() in files["CSV"][1]
     assert len(api_client.get(events, headers=headers).json()) == 4
+
+    action = "/agent/actions/tax-preparation-package"
+    request = {**body, "period_id": period_id, "format": "CSV"}
+    agent_headers = {**headers, "Idempotency-Key": "agent-package"}
+    assert api_client.post(action, headers=agent_headers, json=request).status_code == 422
+    request["confirmed"] = True
+    package = api_client.post(action, headers=agent_headers, json=request)
+    assert package.status_code == 200, package.text
+    assert api_client.post(action, headers=agent_headers, json=request).json() == package.json()
+    traces = api_client.get(base + "/traces", headers=headers).json()
+    assert len(traces) == 2
+    assert {row["package_id"] for row in traces} == {None, package.json()["data"]["id"]}
+    assert all(row["source_digest"] == current["source_digest"] for row in traces)
+    foreign = {**headers, "X-Company-ID": str(uuid4())}
+    assert api_client.get(base + "/traces", headers=foreign).status_code == 404
+
+    payee = api_client.post(
+        "/counterparties",
+        headers=headers,
+        json={
+            "display_name": "지급처",
+            "legal_name": "지급처",
+            "roles": [{"role_code": "PAYEE", "effective_from": "2026-01-01"}],
+        },
+    )
+    assert payee.status_code == 201, payee.text
+    payment = api_client.post(
+        "/transactions",
+        headers=headers,
+        json={
+            "transaction_date": "2026-02-01",
+            "accounting_date": "2026-02-01",
+            "description": "지급",
+            "amount": "88.1234",
+            "direction": "OUTFLOW",
+            "counterparty_id": payee.json()["id"],
+            "source_id": f"payment-{uuid4()}",
+        },
+    )
+    assert payment.status_code == 201, payment.text
+    withholding = api_client.post(
+        "/tax/periods",
+        headers={**headers, "Idempotency-Key": "payment-period"},
+        json={"tax_type": "WITHHOLDING", "period_start": "2026-02-01", "period_end": "2026-02-28"},
+    )
+    assert withholding.status_code == 201, withholding.text
+    target = f"/tax/periods/{withholding.json()['id']}"
+    candidates = api_client.get(target + "/preparation", headers=headers).json()["candidates"]
+    assert [item["id"] for item in candidates] == [payment.json()["id"]]
+    fact = api_client.post(
+        target + "/withholding",
+        headers={**headers, "Idempotency-Key": "payment-fact"},
+        json={
+            "transaction_id": candidates[0]["id"],
+            "expected_transaction_version": candidates[0]["version"],
+            "payee_id": candidates[0]["counterparty_id"],
+            "income_type": "OTHER_INCOME",
+            "gross_amount": "100.1234",
+            "taxable_base": "100",
+            "withholding_tax": "11",
+            "local_tax": "1",
+            "rule_reference": "합성자료",
+        },
+    )
+    assert fact.status_code == 201, fact.text
+    snapshot = api_client.get(target + "/preparation", headers=headers).json()
+    assert snapshot["net_payments"] == "88.1234"
+    assert not snapshot["ready_to_file"]
+    assert "PAYMENT_COMPLETENESS_UNVERIFIED" in {c["code"] for c in snapshot["checks"]}
+    payment_body = {"expected_digest": snapshot["source_digest"]}
+    payment_events = target + "/preparation/events"
+    review = api_client.post(
+        payment_events, headers={**reviewer, "Idempotency-Key": "payment-review"}, json=payment_body
+    )
+    assert review.status_code == 201, review.text
+    export = api_client.post(
+        payment_events,
+        headers={**headers, "Idempotency-Key": "payment-export"},
+        json={**payment_body, "format": "CSV"},
+    )
+    assert export.status_code == 201, export.text
+    data = api_client.get(
+        f"/tax/preparation/packages/{export.json()['id']}/download", headers=headers
+    )
+    assert data.status_code == 200 and b"88.1234" in data.content
+    assert b"PAYMENT_COMPLETENESS_UNVERIFIED" in data.content
 
     next_fact = api_client.post(
         path,
