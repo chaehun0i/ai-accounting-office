@@ -1,3 +1,4 @@
+// 문서 입력과 확정을 구분하고 확정 후 원거래와의 연결을 확인한다.
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";

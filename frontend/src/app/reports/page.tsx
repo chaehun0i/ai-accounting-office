@@ -1,3 +1,4 @@
+// 선택한 회사에서 생성한 보고서의 이력과 다운로드를 확인한다.
 "use client";
 
 import Link from "next/link";

@@ -1,3 +1,4 @@
+// 기초잔액과 미결 채권·채무를 이관하기 전에 원천과 진행 상태를 보여 준다.
 "use client";
 
 import Link from "next/link";

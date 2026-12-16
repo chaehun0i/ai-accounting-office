@@ -1,3 +1,4 @@
+// 선택한 회사의 시범 운영에서 기간별 준비 상태와 독립 검토 근거를 확인한다.
 "use client";
 
 import Link from "next/link";

@@ -1,3 +1,4 @@
+// 채권 수금과 채무 지급을 구분하고 부분정산 이후 남은 잔액을 보여 준다.
 "use client";
 
 import Link from "next/link";

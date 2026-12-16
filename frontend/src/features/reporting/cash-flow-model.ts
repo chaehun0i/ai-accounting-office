@@ -1,3 +1,4 @@
+// 현금흐름표 생성 전 확인할 차단 사유와 간접법 조정 근거를 구분한다.
 import type { Period, StatementSet } from "./model.ts";
 
 export type CashIssue = { code: string; account_id?: string | null; journal_id?: string | null };
@@ -46,7 +47,7 @@ export type CashDrilldown = {
   journals: { journal_id: string; transaction_id: string | null; evidence_ids: string[] }[];
 };
 
-/** The server owns reconciliation. The client also binds generation to the visible close and BS/IS. */
+/** 대사는 서버가 담당한다. 화면에서는 사용자가 확인한 마감과 재무상태표·손익계산서 원천도 대조한다. */
 export function cashGenerationPayload(period: Period | undefined, set: StatementSet | undefined, preflight: CashPreflight | null, bridge: CashBridge | null) {
   if (!period || period.status !== "CLOSED" || !set || !preflight || !bridge
     || set.period_id !== period.id || set.close_version !== period.close_version || set.status !== "GENERATED"

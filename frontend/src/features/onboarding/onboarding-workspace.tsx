@@ -1,3 +1,4 @@
+// 회사별 초기 설정 단계를 이어가며 입력 누락과 다음 단계의 조건을 안내한다.
 "use client";
 
 import { useEffect, useState } from "react";

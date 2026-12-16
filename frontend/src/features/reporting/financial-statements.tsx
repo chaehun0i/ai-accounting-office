@@ -1,3 +1,4 @@
+// 선택한 마감 기간에 속한 제표별 원천과 승인 상태를 한곳에서 확인한다.
 "use client";
 
 import Link from "next/link";

@@ -1,3 +1,4 @@
+// 인증 상태와 세션 변경을 하위 화면에 공유한다.
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";

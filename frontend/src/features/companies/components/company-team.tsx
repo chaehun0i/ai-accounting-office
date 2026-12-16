@@ -1,3 +1,4 @@
+// 기존 구성원의 역할 변경·접근 회수와 미수락 초대 취소를 구분한다.
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";

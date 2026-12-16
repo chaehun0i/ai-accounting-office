@@ -1,3 +1,4 @@
+// 회계기간 상태와 개별 마감 검사 및 조정 결과를 구분한다.
 export type Period = {
   id: string; start_date: string; end_date: string;
   fiscal_year: number; period_no: number; status: "OPEN" | "CLOSING" | "CLOSED";

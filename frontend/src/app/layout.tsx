@@ -1,3 +1,4 @@
+// 화면을 이동해도 공통 인증과 회사 선택 상태를 공유할 수 있도록 최상위 구성을 묶는다.
 import "./globals.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";

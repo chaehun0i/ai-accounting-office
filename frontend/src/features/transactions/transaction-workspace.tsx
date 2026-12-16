@@ -1,3 +1,4 @@
+// 거래별 원천과 검토 상태를 확인하고 전표 작성 또는 제안 검토로 연결한다.
 "use client";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { authenticatedRequest } from "@/features/auth/session";

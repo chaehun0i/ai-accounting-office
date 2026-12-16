@@ -1,3 +1,4 @@
+// 업무 화면을 이동할 때 선택한 기간과 전표 또는 승인 보고서의 식별자를 유지한다.
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export function periodLink(path: "/financial-statements" | "/reports" | "/closing", company: string, period: string) {

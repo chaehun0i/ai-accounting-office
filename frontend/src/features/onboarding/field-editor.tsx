@@ -1,3 +1,4 @@
+// 초기 설정의 자료형과 선택 조건에 맞는 입력란을 제공한다.
 import type { Field } from "./model";
 
 const labels: Record<string,string> = {

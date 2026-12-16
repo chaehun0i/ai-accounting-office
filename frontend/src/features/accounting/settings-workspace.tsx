@@ -1,3 +1,4 @@
+// 회사별 회계 기준과 계정 및 관리 항목 설정 화면을 묶는다.
 "use client";
 import { useState } from "react";
 import type { Company } from "@/features/companies/selection-state";

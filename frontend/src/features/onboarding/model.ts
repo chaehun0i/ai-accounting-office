@@ -1,3 +1,4 @@
+// 원본 입력 셀과 설정 항목, 회사별 작업 상태를 구분한다.
 export type Cell = { field_code: string; row_key: string; value: string | boolean; source_type: string; status: string; version: number };
 export type Field = { field_code: string; section_code: string; label: string; data_type: string; input_mode: string; required_rule_code: string; enum_source_code: string | null; display_order: number; active: boolean };
 export type Workspace = {

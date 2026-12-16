@@ -1,3 +1,4 @@
+// 전표·장부·마감 등 현재 회사에서 이어갈 회계 업무를 안내한다.
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";

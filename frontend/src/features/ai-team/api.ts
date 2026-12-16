@@ -1,3 +1,4 @@
+// 기간 조회와 회계 질문·결산 검토 요청에 선택한 회사의 범위를 전달한다.
 import { authenticatedRequest } from "@/features/auth/session";
 import type { Period, QueryRun, QueryStep } from "./model";
 import { queryRequest } from "./model";

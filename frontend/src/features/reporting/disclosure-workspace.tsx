@@ -1,3 +1,4 @@
+// 재무제표 주석에 필요한 원천 누락과 생성된 주석의 근거를 확인한다.
 "use client";
 
 import Link from "next/link";

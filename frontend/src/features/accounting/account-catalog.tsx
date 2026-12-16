@@ -1,3 +1,4 @@
+// 계정과목의 분류와 사용 상태를 확인하고 개별 계정의 변경을 요청한다.
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";

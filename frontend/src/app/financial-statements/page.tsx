@@ -1,3 +1,4 @@
+// 회사별 마감 원천에서 개별 제표와 승인 세트를 조회하는 화면을 연다.
 "use client";
 
 import { Suspense } from "react";

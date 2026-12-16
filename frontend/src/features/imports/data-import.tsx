@@ -1,3 +1,4 @@
+// 원본 업로드와 검증 결과 확인을 거친 뒤 사용자가 가져오기를 확정한다.
 "use client";
 
 import Link from "next/link";

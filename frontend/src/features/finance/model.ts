@@ -1,3 +1,4 @@
+// 채권·채무 원금과 개별 정산 내역을 구분해 남은 의무를 표시한다.
 import { money, units } from "../accounting/journal-model.ts";
 
 export type Obligation = {
@@ -16,6 +17,7 @@ export const financeStatus: Record<string, string> = {
   CANCELLED: "취소", DRAFT: "배분 작성 중", CONFIRMED: "배분 확정", UNAPPLIED: "미배분액 있음",
 };
 export function allocationSummary(total: string, amounts: string[]) {
+  // 소수점 네 자리를 정수 단위로 바꿔 배분액을 더한다. 음수 잔액은 초과 배분이다.
   const allocated = amounts.reduce((sum, amount) => sum + units(amount || "0"), 0n);
   const unapplied = units(total) - allocated;
   return { allocated: money(allocated), unapplied: money(unapplied), valid: unapplied >= 0n };

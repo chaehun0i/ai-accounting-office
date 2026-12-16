@@ -1,3 +1,4 @@
+// 현재 계정 연결과 변경 요청을 구분하고 영향 검토 후 승인 절차로 넘긴다.
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";

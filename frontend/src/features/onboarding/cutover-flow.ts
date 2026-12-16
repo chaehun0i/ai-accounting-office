@@ -1,3 +1,4 @@
+// 신규 시작과 기존 장부 이관에서 기초자료를 확정할 수 있는 단계를 구분한다.
 import type { CutoverStatus } from "./model";
 
 export type CutoverPhase = "NO_OPENING" | "CREATE_JOURNAL" | "POST_JOURNAL" | "PREVIEW_BLOCKED" | "PROMOTE" | "COMPLETE";

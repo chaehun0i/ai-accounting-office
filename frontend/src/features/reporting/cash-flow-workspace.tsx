@@ -1,3 +1,4 @@
+// 마감 원천과 현금 분류·대사 결과를 확인한 뒤 현금흐름표 생성으로 연결한다.
 "use client";
 
 import Link from "next/link";

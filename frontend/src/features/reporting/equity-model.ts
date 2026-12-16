@@ -1,3 +1,4 @@
+// 자본 항목의 분류와 자본변동을 발생시킨 개별 사건을 구분한다.
 export type EquityComponent = {
   id: string; component_code: string; name: string;
   component_type: string; status: string; display_order: number; version: number;

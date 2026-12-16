@@ -1,3 +1,4 @@
+// 질문에 사용한 회계기간과 실제 도구의 실행 근거를 함께 보여 준다.
 "use client";
 
 import type { Company } from "@/features/companies/selection-state";

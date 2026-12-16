@@ -1,3 +1,4 @@
+// 배당 결의 원천과 기존 지급 내역을 확인한 뒤 추가 지급을 요청한다.
 "use client";
 
 import Link from "next/link";
@@ -24,7 +25,7 @@ export function DividendWorkspace({ company, period, onChanged }: {
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const canWrite = company.permissions.includes("financial_statement.generate");
-  // Parent keys this workspace by company/period. Cleanup also isolates late responses.
+  // 회사나 기간이 바뀌면 상위 화면이 새로 마운트하고 정리 함수가 이전 응답을 무시한다.
   const [lifetime] = useState(() => ({ active: true }));
   useEffect(() => { lifetime.active = true; return () => { lifetime.active = false; }; }, [lifetime]);
   const failure = (reason: unknown) => reason instanceof ApiError ? reason.message : "배당 원천을 확인하지 못했습니다.";

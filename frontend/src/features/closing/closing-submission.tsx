@@ -1,3 +1,4 @@
+// 사용자가 검토한 마감 검사 결과를 승인 요청으로 넘긴다. 승인 결정은 별도로 진행한다.
 "use client";
 
 import { useEffect, useRef, useState } from "react";
