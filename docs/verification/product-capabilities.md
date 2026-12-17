@@ -9,7 +9,7 @@
 | Notes | 구조화 Fact·Narrative·독립 승인·불변 revision·Export | 미지원 Asset/Inventory/Tax 세부 공시를 추정하지 않음. `reporting/disclosures/` |
 | 비교 재무제표 | 같은 taxonomy BS/IS·표시 재분류·독립 승인·Export | CF/SCE/Notes 비교, taxonomy bridge와 restatement 미지원. `reporting/comparatives/` |
 | 전체 제표 세트 승인 | 다섯 원천 고정·독립 승인·Export, #142에서 월마감과 승인 세트 인계 | BS/IS GENERATED는 세트 승인과 구분. [계약](../accounting/statement-set-approval.md) |
-| 고정자산 | 정액법 Decimal 계산과 Domain entity | `assets/domain/`의 계산 규칙만 존재. 정책·대장 영속화, POSTED 취득 원천, 감가상각 제안→독립 승인→Posting, 처분/손상·GL 대사·화면 필요 |
+| 고정자산 | [기표된 취득 전표 연결·정액법 상각·독립 승인·월말 GL 대사와 명세](../accounting/fixed-asset-depreciation-rules.md) | 처분·손상·세무상 상각 및 세무 패키지 자동 편입 제외 |
 | 재고·선택 원가 | 기존 전표로 회계 표현 가능 | 품목·창고·수불·평가·실사·GL 대사 Subledger 미구현. 업종별 선택 Capability와 기본 회계 분리 |
 | 세무 | [프로필·기간·VAT 및 원천세 사실 등록, 거래별 금액·근거 검토, revision 충돌 방지, 패키지·AI 실행 이력](../accounting/tax-preparation-handoff.md) | 지급 모집단, 공식 규칙·효력일과 신고 서식은 미검증. v0.2.7 기준 고정자산·AR/AP 예외·재고·원가 연계는 후속 범위 |
 | AR/AP 실무 예외 | 부분정산·대사 | 정산 취소·역분개 연계, 대손 및 후속 미배분금 적용 계약 보완. `finance/settlements/` |
