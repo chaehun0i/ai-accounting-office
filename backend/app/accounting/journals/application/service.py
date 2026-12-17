@@ -127,10 +127,10 @@ class JournalService:
                         "확정된 전표는 수정할 수 없습니다. 역분개를 이용해 주세요.",
                         409,
                     )
-                if old.source_type in ("OPENING", "REVERSAL", "CLOSING"):
+                if old.source_type in ("OPENING", "REVERSAL", "CLOSING", "ASSET"):
                     raise AccountingError(
                         "BUSINESS_RULE_VIOLATION",
-                        "원천에서 생성된 기초·역분개 초안은 직접 수정할 수 없습니다.",
+                        "원천에서 생성된 기초·역분개·결산·상각 초안은 직접 수정할 수 없습니다.",
                         409,
                     )
                 if old.status != "DRAFT":

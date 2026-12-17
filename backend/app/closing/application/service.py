@@ -13,6 +13,7 @@ from app.accounting.journals.domain.entities import Journal, JournalLine
 from app.accounting.journals.domain.errors import AccountingError
 from app.accounting.ledger.domain.entities import LedgerFact, TrialRow, trial_balance
 from app.accounting.periods.domain.entities import Period
+from app.assets.application.service import reconciliation
 from app.closing.application.contracts import ClosingUnitOfWork
 from app.closing.domain.entities import (
     ClosingAdjustment,
@@ -146,7 +147,7 @@ class ClosingService:
             or any(status != "CLOSED" for status in bank_statement_status)
             or any(summary.blocker for summary in card_summaries)
         )
-        checks = (
+        checks: tuple[ClosingCheckResult, ...] = (
             _check("TRANSACTIONS_PENDING", transaction_count > 0, Decimal(transaction_count)),
             _check("JOURNALS_PENDING", journal_count > 0, Decimal(journal_count)),
             _check("BANK_CARD_UNRECONCILED", bank_blocker),
@@ -166,6 +167,20 @@ class ClosingService:
                 evidence_ref=None,
             ),
         )
+        # 자산이 없는 회사의 해시는 유지하고 대사 차이는 검토 경고로 표시한다.
+        asset_report = reconciliation(uow.assets, company, period)
+        if asset_report["rows"]:
+            checks += (
+                ClosingCheckResult(
+                    check_code="ASSET_RECONCILIATION",
+                    severity="WARNING" if asset_report["issues"] else "PASS",
+                    result_code="REVIEW_REQUIRED" if asset_report["issues"] else "OK",
+                    amount_impact=Decimal(0),
+                    source_type=None,
+                    source_id=None,
+                    evidence_ref=None,
+                ),
+            )
         source_digest = stable_digest(
             (
                 fact_digest,

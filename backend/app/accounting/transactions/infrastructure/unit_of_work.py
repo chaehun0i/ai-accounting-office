@@ -19,6 +19,34 @@ class TransactionSQLAlchemyUnitOfWork(MasterSQLAlchemyUnitOfWork):
         return self
 
     def reference_exists(self, company_id: UUID, kind: str, resource_id: UUID) -> bool:
+        if kind == "asset_journal":
+            from app.accounting.journals.infrastructure.models import JournalModel
+            from app.assets.infrastructure.models import DepreciationLineModel, FixedAssetModel
+
+            # 상각 제안 후 취득이 역분개되었다면 과거 제안을 기표할 수 없다.
+            origin = self.session.scalar(
+                select(FixedAssetModel.acquisition_journal_id)
+                .join(
+                    DepreciationLineModel,
+                    DepreciationLineModel.fixed_asset_id == FixedAssetModel.id,
+                )
+                .where(
+                    DepreciationLineModel.company_id == company_id,
+                    FixedAssetModel.company_id == company_id,
+                    DepreciationLineModel.proposed_journal_id == resource_id,
+                )
+            )
+            return (
+                origin is not None
+                and self.session.scalar(
+                    select(JournalModel.id).where(
+                        JournalModel.company_id == company_id,
+                        JournalModel.reversal_of_id == origin,
+                        JournalModel.status == "POSTED",
+                    )
+                )
+                is None
+            )
         if kind == "closing_journal":
             from app.closing.infrastructure.models import ClosingAdjustmentModel
 

@@ -4,6 +4,7 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
+from app.assets.application.contracts import Assets
 from app.closing.domain.entities import (
     ClosingAdjustment,
     ClosingApproval,
@@ -62,6 +63,8 @@ class ClosingStore(Protocol):
 
 
 class ClosingUnitOfWork(BankingUnitOfWork, Protocol):
+    @property
+    def assets(self) -> Assets: ...
     @property
     def closing(self) -> ClosingStore: ...
 

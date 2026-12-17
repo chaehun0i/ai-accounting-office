@@ -94,7 +94,7 @@ class PeriodRead(BaseModel):
     period_no: int
     start_date: date
     end_date: date
-    status: Literal["OPEN", "CLOSED"]
+    status: Literal["OPEN", "CLOSING", "CLOSED"]
     version: int
 
 
