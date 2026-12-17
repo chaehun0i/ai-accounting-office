@@ -18,6 +18,7 @@ from app.accounting.ledger.api.router import router as ledger_router
 from app.accounting.opening_balances.api.router import router as opening_router
 from app.accounting.transactions.api.router import router as transaction_router
 from app.agents.api.router import router as agent_router
+from app.assets.api.router import router as asset_router
 from app.closing.api.router import router as closing_router
 from app.companies.api.router import router as companies_router
 from app.composition import create_services
@@ -174,6 +175,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(pilot_router)
     app.include_router(disclosure_router)
     app.include_router(metric_router)
+    app.include_router(asset_router)
     app.include_router(tax_router)
     app.include_router(health_router)
     app.include_router(auth_router)
