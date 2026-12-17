@@ -11,6 +11,7 @@ export const officeRoutes = [
   { href: "/payables", label: "채무", group: "수금 · 지급", permission: "payable.read" },
   { href: "/bank-reconciliation", label: "은행 대사", group: "수금 · 지급", permission: "reconciliation.read" },
   { href: "/card-reconciliation", label: "카드 대사", group: "수금 · 지급", permission: "reconciliation.read" },
+  { href: "/fixed-assets", label: "고정자산", group: "장부 조회", permission: "asset.read" },
   { href: "/ledger", label: "총계정원장", group: "장부 조회", permission: "ledger.read" },
   { href: "/trial-balance", label: "합계잔액시산표", group: "장부 조회", permission: "ledger.read" },
   { href: "/closing", label: "월마감", group: "장부 조회", permission: "period.read" },
