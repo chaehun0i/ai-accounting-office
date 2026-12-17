@@ -5,15 +5,18 @@ from uuid import UUID
 from sqlalchemy import select
 
 from app.accounting.periods.infrastructure.models import PeriodModel
+from app.assets.infrastructure.repository import AssetRepository
 from app.closing.infrastructure.repository import ClosingRepository
 from app.finance.banking.infrastructure.unit_of_work import BankingSQLAlchemyUnitOfWork
 
 
 class ClosingSQLAlchemyUnitOfWork(BankingSQLAlchemyUnitOfWork):
     closing: ClosingRepository
+    assets: AssetRepository
 
     def __enter__(self) -> Self:
         super().__enter__()
+        self.assets = AssetRepository(self.session)
         self.closing = ClosingRepository(self.session)
         return self
 

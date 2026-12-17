@@ -23,6 +23,27 @@ const explain = (error: unknown) => error instanceof ApiError ? error.message : 
 
 type Trace = { id: string; actor_id: string; tool_code: string; source_digest: string; created_at: string; package_id: string | null };
 
+// 세무기간과 회계기간의 식별자는 다르므로 서버에서 확인한 회사별 월만 연결한다.
+function AssetLinks({company,period}:{company:string;period:string}){
+  const [months,setMonths]=useState<{id:string;end_date:string;status:string}[]|null>(null);
+  const [error,fail]=useState("");
+  useEffect(()=>{
+    let active=true;
+    authenticatedRequest<{id:string;end_date:string;status:string}[]>("/tax/periods/"+period+"/asset-periods",
+      {headers:{"X-Company-ID":company}}).then(rows=>{if(active)setMonths(rows)})
+      .catch(e=>{if(active)fail(explain(e))});
+    return ()=>{active=false};
+  },[company,period]);
+  return <details><summary>고정자산 부속자료 확인</summary>
+    <p>기간에 포함된 한 달 전체를 기준으로 조회합니다. 세액과 기존 패키지에는 자동 합산하지 않습니다.</p>
+    {error && <p role="alert">{error}</p>}
+    {!months && !error && <p>월별 원천 확인 중…</p>}
+    {months?.length===0 && <p>연결할 회계기간이 없습니다.</p>}
+    {months?.map(row=><p key={row.id}><Link href={"/fixed-assets?"+new URLSearchParams({company,period:row.id})}>
+      {row.end_date} · {row.status==="CLOSED"?"대사 및 명세 확인":"마감 전 원천 확인"}</Link></p>)}
+  </details>;
+}
+
 function PreparationPanel({ company, period, agent, previewDigest }: {
   company: Company; period: TaxPeriod; agent: boolean; previewDigest?: string;
 }) {
@@ -107,6 +128,8 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
     {error && <p role="alert">{error}</p>}
     {!source && !error && <p role="status">세무 원천을 확인하고 있습니다…</p>}
     {source && <>
+      {!agent && ["asset.read","ledger.read","period.read"].every(code=>company.permissions.includes(code)) &&
+        <AssetLinks key={companyId+period.id} company={companyId} period={period.id}/>}
       <p>{source.status} · 원천 digest <code>{source.source_digest}</code></p>
       {period.tax_type === "VAT"
         ? <p>매출 공급가액 {source.sales_supply} · 매출세액 {source.output_tax} · 매입 공급가액 {source.purchase_supply} · 매입세액 {source.purchase_tax} · 공제대상 매입세액 {source.deductible_input_tax}</p>

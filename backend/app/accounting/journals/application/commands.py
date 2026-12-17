@@ -199,6 +199,14 @@ class JournalCommands:
             else:
                 target = transition(current.status, command)
                 validate_journal(uow, current)
+                if (
+                    current.source_type == "ASSET"
+                    and command != "reject"
+                    and not uow.reference_exists(company, "asset_journal", current.id)
+                ):
+                    raise AccountingError(
+                        "ASSET_SOURCE_STALE", "취득 원천과 상각 제안을 다시 확인하세요.", 409
+                    )
                 result = replace(
                     current, status=target, version=current.version + 1, updated_at=now
                 )

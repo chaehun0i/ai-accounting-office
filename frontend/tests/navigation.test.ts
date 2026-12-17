@@ -11,6 +11,8 @@ test("업무마다 독립 경로를 제공하고 회사 선택은 권한 없이 
 });
 
 test("메뉴와 직접 URL 진입은 같은 서버 permission 계약을 사용합니다", () => {
+  assert.ok(canVisit("/fixed-assets", ["asset.read"]));
+  assert.equal(canVisit("/fixed-assets", ["ledger.read"]), false);
   assert.ok(canVisit("/bank-reconciliation", ["reconciliation.read"]));
   assert.ok(canVisit("/card-reconciliation", ["reconciliation.read"]));
   assert.equal(canVisit("/bank-reconciliation", ["account.read"]), false);

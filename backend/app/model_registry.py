@@ -47,6 +47,7 @@ from app.accounting.transactions.infrastructure import (  # noqa: E402
     models as transaction_models,  # noqa: F401, E402
 )
 from app.approvals.infrastructure import models as governance_models  # noqa: F401, E402
+from app.assets.infrastructure import models as asset_models  # noqa: F401, E402
 from app.closing.infrastructure import models as closing_models  # noqa: F401, E402
 from app.evidence.infrastructure import models as evidence_models  # noqa: F401, E402
 from app.finance.banking.infrastructure import models as banking_models  # noqa: F401, E402

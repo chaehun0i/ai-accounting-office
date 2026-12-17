@@ -102,6 +102,8 @@ def api_client(auth_service: tuple[AuthService, Connection], settings: Settings,
 
     from app.accounting.application.service import AccountingMasterService
     from app.accounting.infrastructure.unit_of_work import MasterSQLAlchemyUnitOfWork
+    from app.assets.application.service import AssetService
+    from app.assets.infrastructure.unit_of_work import AssetSQLAlchemyUnitOfWork
     from app.companies.application.service import CompanyService
     from app.companies.infrastructure.unit_of_work import CompanySQLAlchemyUnitOfWork
     from app.composition import Services
@@ -213,6 +215,7 @@ def api_client(auth_service: tuple[AuthService, Connection], settings: Settings,
             lambda: ReportCenterUnitOfWork(factory), LocalObjectStorage(tmp_path)
         ),
         cash_flow=CashFlowService(lambda: CashFlowUnitOfWork(factory)),
+        assets=AssetService(lambda: AssetSQLAlchemyUnitOfWork(factory)),
         tax=TaxService(lambda: TaxUnitOfWork(factory)),
         documents=DocumentService(lambda: DocumentSQLAlchemyUnitOfWork(factory)),
         dimensions=DimensionService(lambda: DimensionSQLAlchemyUnitOfWork(factory)),

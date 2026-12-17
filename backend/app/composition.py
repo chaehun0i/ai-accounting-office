@@ -25,6 +25,8 @@ from app.accounting.transactions.infrastructure.unit_of_work import TransactionS
 from app.agents.checkpoints.postgres import PostgresCheckpoints
 from app.agents.runtime.service import AgentRuntime
 from app.approvals.infrastructure.unit_of_work import AccountingSQLAlchemyUnitOfWork
+from app.assets.application.service import AssetService
+from app.assets.infrastructure.unit_of_work import AssetSQLAlchemyUnitOfWork
 from app.closing.application.service import ClosingService
 from app.closing.infrastructure.unit_of_work import ClosingSQLAlchemyUnitOfWork
 from app.companies.application.service import CompanyService
@@ -115,6 +117,7 @@ class Services:
     comparative_statements: ComparativeStatementsService | None = None
     report_center: ReportCenterService | None = None
     cash_flow: CashFlowService | None = None
+    assets: AssetService | None = None
     tax: TaxService | None = None
 
 
@@ -181,6 +184,7 @@ def create_services(settings: Settings) -> tuple[Engine, Services]:
             LocalObjectStorage(Path(settings.storage_root)),
         ),
         cash_flow=CashFlowService(lambda: CashFlowUnitOfWork(sessions)),
+        assets=AssetService(lambda: AssetSQLAlchemyUnitOfWork(sessions)),
         tax=TaxService(lambda: TaxUnitOfWork(sessions)),
     )
     assert container.accounting and container.transactions and container.accounting_reports

@@ -329,6 +329,22 @@ class TaxService:
             raise VersionConflict()
         return transaction, current + 1
 
+    def asset_periods(
+        self, actor: Principal, company: UUID, period_id: UUID
+    ) -> list[dict[str, object]]:
+        """세무기간에 온전히 포함된 월별 대사 화면만 연결한다. 세액 계산에는 쓰지 않는다."""
+        with self.factory() as uow:
+            for code in ("tax.read", "asset.read", "ledger.read", "period.read"):
+                require_company(uow, actor, company, code)
+            period = uow.tax.get(TaxPeriodModel, company, period_id)
+            if period is None:
+                raise ResourceNotFound()
+            return [
+                {"id": p.id, "end_date": p.end_date, "status": p.status}
+                for p in uow.periods.list(company)
+                if period.period_start <= p.start_date and p.end_date <= period.period_end
+            ]
+
     def preparation(self, actor: Principal, company: UUID, period_id: UUID) -> Preparation:
         with self.factory() as uow:
             access = require_company(uow, actor, company, "tax.read")

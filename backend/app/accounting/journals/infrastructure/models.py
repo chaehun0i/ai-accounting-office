@@ -85,7 +85,8 @@ class JournalModel(UUIDPrimaryKey, Timestamped, Versioned, Base):
             name="status",
         ),
         CheckConstraint(
-            "source_type IN ('MANUAL','TRANSACTION','OPENING','REVERSAL','CLOSING')", name="source"
+            "source_type IN ('MANUAL','TRANSACTION','OPENING','REVERSAL','CLOSING','ASSET')",
+            name="source",
         ),
         CheckConstraint("version >= 1", name="version"),
         CheckConstraint(
