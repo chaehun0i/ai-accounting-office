@@ -99,6 +99,13 @@ def preparation(
     return service.preparation(actor, company_id, period_id)
 
 
+@router.get("/periods/{period_id}/asset-periods")
+def asset_periods(
+    period_id: UUID, actor: Actor, company_id: CompanyScope, service: Service
+) -> list[dict[str, object]]:
+    return service.asset_periods(actor, company_id, period_id)
+
+
 def handoff(container: Container) -> TaxHandoff:
     if container.report_center is None:
         raise DatabaseUnavailable()
