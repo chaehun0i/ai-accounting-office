@@ -1,6 +1,6 @@
 # ADR — 연말 손익 대체와 재무제표 원천
 
-상태는 **Proposed / Pending Decision**이다. 세 결정은 모두 사람의 승인을 기다린다. 검토 기준은 main `86fed3aff6f2955fa74c99e2fa32f300123e7eaa`와 로컬 v0.2.6 통합설계 정본이다. 결정이 승인되면 v0.2.6 설계 정본의 해당 계약에 반영한다. 추적 이슈는 [#112](https://github.com/chaehun0i/ai-accounting-office/issues/112)다.
+상태는 **Proposed / Pending Decision**이다. 세 결정은 모두 사람의 승인을 기다린다. 검토 기준은 main `86fed3aff6f2955fa74c99e2fa32f300123e7eaa`와 로컬 v0.2.6 통합설계 정본이다. 결정이 승인되면 승인 시점에 유효한 설계 정본의 해당 계약에 반영한다. 추적 이슈는 [#112](https://github.com/chaehun0i/ai-accounting-office/issues/112)다.
 
 ## 결정안
 

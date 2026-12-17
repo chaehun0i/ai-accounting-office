@@ -2,7 +2,7 @@
 
 ## 기준선과 역할
 
-시작 main은 `1f3cd8fb5d1511b0f8f3f169a854e1059f7cef2d`이며 PR #8 Finance까지 병합된 상태에서 분기했습니다. 활성 SSOT는 v0.2.6이며 fallback은 없습니다. 문서 지도 이후 로드맵, ADR, Orchestrator, Tool/MCP, LLM Gateway, Job, Controller, Approval, Architecture, Physical DDL, Migration Map, Relational Policy, Permission, Error, DoD, Coverage, API를 직접 확인했습니다.
+시작 main은 `1f3cd8fb5d1511b0f8f3f169a854e1059f7cef2d`이며 PR #8 Finance까지 병합된 상태에서 분기했습니다. 당시 기준은 v0.2.6이며 이전 버전은 사용하지 않았습니다. 문서 지도 이후 로드맵, ADR, Orchestrator, Tool/MCP, LLM Gateway, Job, Controller, Approval, Architecture, Physical DDL, Migration Map, Relational Policy, Permission, Error, DoD, Coverage, API를 직접 확인했습니다.
 
 - [ADR-034/035와 버전 정책](https://docs.google.com/document/d/1xsS5QYqUqQP5s6SxMtCxCXrZvCso8AkGkrCAB3lfwKY/edit): Agent P0와 framework-owned checkpoint 예외.
 - [Tool/MCP 계약](https://docs.google.com/document/d/1nx0Q25SMUi878wfEjzp3DJY3K25zJbnRTDs0veRksQ8/edit): 같은 Registry와 사용자 위임 권한.

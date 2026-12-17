@@ -1,6 +1,6 @@
 # 월마감 V1 계약
 
-설계 정본은 Google Drive `AI_Accounting_Office_v0.2.6_통합설계_정본`의 `결산_기간마감_조정_역분개` 및 Physical ERD·API·상태전이·권한 문서입니다. 구현 기준은 PR #14 병합 후 main `f1915db34688e6dc41b46f0db08ef8a843e41520`입니다.
+월마감 V1의 초기 설계 근거는 Google Drive `AI_Accounting_Office_v0.2.6_통합설계_정본`의 `결산_기간마감_조정_역분개` 및 Physical ERD·API·상태전이·권한 문서입니다. 초기 구현 기준은 PR #14 병합 후 main `f1915db34688e6dc41b46f0db08ef8a843e41520`입니다.
 
 ## 상태와 계산 경계
 
@@ -8,7 +8,9 @@
 
 결산 실행은 장부 잔액 정본이 아닙니다. 장부 숫자는 POSTED Journal Line과 기존 Trial Balance, AR/AP 및 Bank/Card 대사 Application의 결과에서 읽습니다. 실행에는 장부·금융 대사·조정 상태 digest를 고정합니다. 새로운 거래, 기표, 금융대사, 조정 상태 변경으로 digest가 바뀌면 기존 승인이나 마감 명령이 `CLOSING_RUN_STALE`로 실패하며 검사를 다시 실행해야 합니다.
 
-검사 결과는 `PASS`, `WARNING`, `BLOCKER`로 저장합니다. V1 차단 항목은 미처리 거래, 미승인 전표, 미대사 은행/카드, AR/GL·AP/GL 차이, 시산표 불균형, 미완료 필수 조정입니다. 회계일과 거래일이 다른 컷오프 자료는 검토용 `WARNING`입니다. 자동 조정분개로 차이를 감추지 않습니다. Asset/Inventory/Cost/Tax 미구현 모듈은 V1 필수 차단 항목이 아닙니다.
+검사 결과는 `PASS`, `WARNING`, `BLOCKER`로 저장합니다. V1 차단 항목은 미처리 거래, 미승인 전표, 미대사 은행/카드, AR/GL·AP/GL 차이, 시산표 불균형, 미완료 필수 조정입니다. 회계일과 거래일이 다른 컷오프 자료는 검토용 `WARNING`입니다. 자동 조정분개로 차이를 감추지 않습니다.
+
+[고정자산](fixed-asset-depreciation-rules.md) 대사 행이 있으면 `ASSET_RECONCILIATION`을 추가합니다. 차이가 있으면 `WARNING`, 없으면 `PASS`입니다. 이 경고 자체는 마감을 차단하지 않지만 미승인 전표 검사는 그대로 적용됩니다. 마감 후에도 대사 문제가 남아 있으면 자산 명세 다운로드가 차단됩니다.
 
 Bookkeeper의 `closing.readiness`는 이 결정론적 검사 결과를 읽기 전용으로 전달합니다. `AI 회계팀` 화면에서 차단 항목을 물으면 검사 코드와 영향 금액을 표시하지만 마감·재개나 조정을 실행하지 않습니다.
 
@@ -30,4 +32,4 @@ Bookkeeper의 `closing.readiness`는 이 결정론적 검사 결과를 읽기 �
 
 `015_period_closing`은 `closing_runs`, `closing_checks`, `closing_adjustments`, `closing_approvals`, `closing_events`, `closing_commands`를 추가하고 회계기간 상태·마감 버전을 확장합니다. 회사 복합 FK, 활성 실행 부분 유일 인덱스, 검사 버전 유일성, typed status/CHECK를 둡니다. 원본 prompt/전표 payload/검사 결과 JSON blob을 저장하지 않습니다.
 
-후속 BS/IS는 `CLOSED` 기간, 마감 버전, 실행 ID, `ADJUSTED` Trial Balance와 digest, 대사 digest를 명시적 Application 조회로 사용합니다. BS/IS Snapshot·Asset·Inventory·Cost·Tax·연말 물리적 손익마감은 이번 범위가 아닙니다.
+BS/IS는 `CLOSED` 기간, 마감 버전, 실행 ID, `ADJUSTED` Trial Balance와 digest, 대사 digest를 명시적 Application 조회로 사용합니다. 제표 생성 후에는 [세트 승인과 내보내기](statement-set-approval.md)로 이어집니다. [연말 물리적 손익 대체](year-end-closing-adr.md)는 정책 승인 대기 상태입니다.

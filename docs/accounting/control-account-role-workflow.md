@@ -2,7 +2,7 @@
 
 ## 정본과 경계
 
-활성 v0.2.6 설계의 Accounting Policy·COA, Permission Matrix, Physical ERD, Error/Idempotency/Concurrency Contract와 최신 main의 계정 관리 계약에 맞춘다. Drive에서 복사한 원본 설계 폴더는 읽기 전용이며 Git에 포함하지 않는다. 일반 계정 수정·비활성화는 Control Account 역할을 바꾸지 않는다.
+이 기능의 초기 설계(v0.2.6)에 기록된 Accounting Policy·COA, Permission Matrix, Physical ERD, Error/Idempotency/Concurrency Contract와 최신 main의 계정 관리 계약에 맞춘다. Drive에서 복사한 원본 설계 폴더는 읽기 전용이며 Git에 포함하지 않는다. 일반 계정 수정·비활성화는 Control Account 역할을 바꾸지 않는다.
 
 회사별 관계형 정본 `control_account_mappings`는 `AR`, `AP`, `TAX_INPUT`, `TAX_OUTPUT`, `BANK_CASH`, `CARD_CLEARING`, `CARD_PAYABLE`을 계정 ID로 명시한다. 계정명으로 역할을 추정하지 않는다. 버전이 고정된 기본 템플릿 계정은 명확한 역할만 seed하며, 카드 미수처럼 유일한 기본 계정이 없는 역할은 비워 둔다. 이전 회사의 명시적 BANK/CARD 표식도 회사 안에서 유일한 경우에만 Alembic 020으로 이관한다.
 
