@@ -126,6 +126,7 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(
         "reason_code": "SALE",
         "rule_reference": "수동 검토 대상",
     }
+    payload["rule_reference"] = "=UNTRUSTED_REFERENCE()"
     headers["Idempotency-Key"] = "vat-fact-1"
     outdated = api_client.post(
         path, headers=headers, json={**payload, "expected_transaction_version": 2}
@@ -184,6 +185,11 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(
         "/agent/queries/tax-preparation", params={"period_id": period_id}, headers=headers
     )
     assert preview.status_code == 200, preview.text
+    missing_evidence = next(
+        c for c in preview.json()["data"]["checks"] if c["code"] == "EVIDENCE_MISSING"
+    )
+    assert missing_evidence["source_id"] == corrected.json()["id"]
+    assert "증빙" in missing_evidence["guidance"]
     assert preview.json()["data"]["source_digest"] == current["source_digest"]
     assert api_client.get(events, headers=headers).json() == []
     assert current["package_source_valid"] is True
@@ -236,6 +242,44 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(
         assert sha256(downloaded.content).hexdigest() == event["file_sha256"]
         files[fmt] = download_path, downloaded.content
     assert corrected.json()["id"].encode() in files["CSV"][1]
+    # 실제 다운로드한 파일을 열어 세 가지 형식의 전달 내용과 원천을 비교한다.
+    import csv
+    from decimal import Decimal
+    from io import BytesIO, StringIO
+
+    from openpyxl import load_workbook
+
+    records = list(csv.DictReader(StringIO(files["CSV"][1].decode())))
+    assert all(None not in r and None not in r.values() for r in records)
+    (detail,) = [r for r in records if r["행 유형"] == "상세"]
+    assert detail["사실 ID"] == corrected.json()["id"] and detail["차수"] == "2"
+    assert detail["거래 ID"] == payload["transaction_id"]
+    assert "EVIDENCE_MISSING" in detail["관련 검사 코드"]
+    assert Decimal(detail["공급가액"]) == Decimal(current["sales_supply"]) == 100
+    assert Decimal(detail["세액"]) == Decimal(current["output_tax"]) == 10
+    assert any(
+        r["항목"] == "EVIDENCE_MISSING" and r["확인 사항"] == missing_evidence["guidance"]
+        for r in records
+    )
+    assert b"UNTRUSTED_REFERENCE" not in files["CSV"][1]
+    book = load_workbook(BytesIO(files["XLSX"][1]))
+    columns, values = book["부가세 거래"].values
+    assert all(detail[k] == (v or "") for k, v in zip(columns, values, strict=True))
+    assert any(row[0] == "EVIDENCE_MISSING" for row in book["전달 체크리스트"].values)
+    assert all(cell.data_type != "f" for sheet in book for row in sheet for cell in row)
+    assert api_client.get(files["CSV"][0]).status_code == 401
+    assert files["PDF"][1].rstrip().endswith(b"%%EOF")
+    # ReportLab의 CID 글꼴 문자열을 실제 PDF 페이지 스트림에서 확인한다.
+    import re
+    import zlib
+    from base64 import a85decode
+
+    from reportlab.lib.rl_accel import escapePDF
+
+    streams = re.findall(rb"\bstream\r?\n(.*?)endstream", files["PDF"][1], re.S)
+    pages = b"".join(zlib.decompress(a85decode(s.strip(), adobe=True)) for s in streams)
+    for value in ("전달 체크리스트", "EVIDENCE_MISSING", current["source_digest"], "100.0000"):
+        assert escapePDF(value.encode("utf-16-be")).encode("latin1") in pages
     assert "세무신고용 확정 서식이 아닌 검토자료".encode() in files["CSV"][1]
     assert len(api_client.get(events, headers=headers).json()) == 4
 
@@ -253,6 +297,11 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(
     assert all(row["source_digest"] == current["source_digest"] for row in traces)
     foreign = {**headers, "X-Company-ID": str(uuid4())}
     assert api_client.get(base + "/traces", headers=foreign).status_code == 404
+    agent_path = f"/tax/preparation/packages/{package.json()['data']['id']}/download"
+    assert api_client.get(agent_path, headers=foreign).status_code == 404
+    agent_download = api_client.get(agent_path, headers=headers)
+    assert agent_download.status_code == 200
+    assert sha256(agent_download.content).hexdigest() == package.json()["data"]["file_sha256"]
 
     payee = api_client.post(
         "/counterparties",
@@ -324,6 +373,13 @@ def test_vat_correction_keeps_only_latest_revision_in_preparation(
     )
     assert data.status_code == 200 and b"88.1234" in data.content
     assert b"PAYMENT_COMPLETENESS_UNVERIFIED" in data.content
+    (payment_row,) = [
+        r for r in csv.DictReader(StringIO(data.content.decode())) if r["행 유형"] == "상세"
+    ]
+    assert payment_row["사실 ID"] == fact.json()["id"]
+    assert Decimal(payment_row["순지급"]) == Decimal("88.1234")
+    assert Decimal(payment_row["과세표준"]) == Decimal(fact.json()["taxable_base"])
+    assert str(fact.json()["payee_id"]).encode() not in data.content
 
     next_fact = api_client.post(
         path,
