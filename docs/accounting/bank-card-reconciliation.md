@@ -1,6 +1,6 @@
 # 은행·카드 원천과 장부 대사
 
-설계 SSOT는 [v0.2.6 활성 설계](https://drive.google.com/drive/folders/14f9qJtr7eKzC12n8GpdHcNc3Ff2nyYpf)이며 fallback/Archive를 사용하지 않았습니다. 구현 시작 main은 `91918e98312204ee72b660b8d6550ae64ed07b67`(PR #13)입니다. Invoice를 다시 구현하지 않았습니다.
+초기 구현 당시 설계는 v0.2.6이며 fallback/Archive를 사용하지 않았습니다. 구현 시작 main은 `91918e98312204ee72b660b8d6550ae64ed07b67`(PR #13)입니다. Invoice를 다시 구현하지 않았습니다.
 
 ## 사용자 흐름과 회계 경계
 

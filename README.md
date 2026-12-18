@@ -47,7 +47,7 @@ python scripts/bootstrap_local.py
 | `local-accountant@example.com` | 자료 업로드, 거래·전표 작성과 제출 |
 | `local-owner@example.com` | 회사 설정, 별도 사용자 전표 승인과 장부 반영 |
 
-비밀번호는 실행할 때 무작위로 만들며 [.local/development-accounts.ini](.local/development-accounts.ini)에만 저장합니다. 이 파일은 Git에서 제외됩니다. 준비 명령을 다시 실행해도 기존 비밀번호·회사·계정을 유지합니다. 다른 기존 계정의 비밀번호를 바꾸지 않습니다.
+비밀번호는 실행할 때 무작위로 만들며 `.local/development-accounts.ini`에만 저장합니다. 이 파일은 Git에서 제외됩니다. 준비 명령을 다시 실행해도 기존 비밀번호·회사·계정을 유지합니다. 다른 기존 계정의 비밀번호를 바꾸지 않습니다.
 
 전역 root 또는 권한 우회 계정은 없습니다. 회사 관리자는 모든 회계 동작을 대신하는 역할이 아닙니다. **회계 담당자로 작성·제출 → 로그아웃 → 회사 관리자로 승인·장부 반영** 순서로 테스트하세요. 작성자가 본인을 승인할 수 없습니다. 회사 설정·계정과목·현재 연도의 열린 회계기간은 준비 명령이 생성합니다.
 
@@ -59,7 +59,7 @@ python scripts/bootstrap_local.py
 
 업무 화면은 홈·회사 관리·회계 준비·파일 가져오기·거래·전표·총계정원장·시산표·회계 설정으로 나뉩니다. 로그인 후 왼쪽 업무 메뉴를 이용하세요. [페이지 구성과 참고 코드·검증](docs/guides/page-navigation.md)에 경로와 권한 안내가 있습니다.
 
-단일 기준선: [AI_Accounting_Office_v0.2.6_통합설계_정본](https://drive.google.com/drive/folders/14f9qJtr7eKzC12n8GpdHcNc3Ff2nyYpf).
+현재 설계 기준은 `AI_Accounting_Office_v0.2.7_통합설계_정본`입니다. 구현 및 검증 범위는 [제품 지원표](docs/verification/product-capabilities.md)에서 확인하세요.
 이전 설계 버전으로 fallback하지 않습니다. [설계 추적과 모듈 경계](docs/architecture.md)를 함께 참고하세요.
 
 - **Relational-First**: 업무 데이터는 명시적 table/column/FK/constraint로 표현합니다. 업무 PostgreSQL **JSON/JSONB column은 0개**입니다. ADR-035의 공식 LangGraph 체크포인트만 별도 `agent_checkpoints` 스키마에 격리하며 허용 목록을 검사합니다. 체크포인트는 장부 정본이 아닙니다.
@@ -235,13 +235,15 @@ python -m pytest --require-postgres
 
 `--require-postgres`는 설정 누락을 실패로 처리합니다. 테스트는 전용 DB의 migration 상태를 초기화하고 복구하므로 공유·개발·운영 DB를 지정하지 마세요. 예상하지 않은 테이블이나 알려진 업무 테이블의 데이터가 있으면 삭제하지 않고 중단합니다. seed는 테스트 fixture 내부 transaction에서 실행하므로 통합 검사 전 테스트 DB에 영구 seed를 실행하지 마세요. [DB 구조와 정책](docs/platform/database-foundation.md)에 lifecycle, 타입, 오류 및 schema guard를 설명합니다.
 
-## 제외 범위와 다음 구현
+## 지원 업무와 다음 단계
 
-설계 정본의 잔여 제품 마일스톤은 [상위 추적 Issue #83](https://github.com/chaehun0i/ai-accounting-office/issues/83)에 묶었습니다. 현금흐름표와 자본변동표·주석, 자산·재고·원가·세무, Agent 업무 흐름과 Release Gate는 각 단계의 실제 구현·CI·사용자 경로가 닫힐 때만 완료로 표시합니다. 이 문서의 현재 구현 범위는 병합된 `main`을 기준으로 읽으세요.
+[로드맵 #83](https://github.com/chaehun0i/ai-accounting-office/issues/83)에서 후속 작업을 추적합니다. [내부 회계 Pilot](docs/verification/accounting-pilot-workflow.md)은 고객 장부 검증과 구분합니다. [복구 훈련](docs/platform/accounting-recovery.md)과 [장애 대응](docs/platform/incident-response.md)을 지원하며 운영 환경의 복구 목표 실측과 최종 출시 검증은 남아 있습니다.
 
-Transaction/Journal/사람 승인/Posting/Reversal/원장/시산표, Governance와 Finance Subledger는 구현되어 있습니다. Agent Runtime은 거래 기반 조회·검증·전표 초안과 사람 검토 대기/재개, 기간별 월마감·BS/IS 읽기 질의를 지원합니다. Tax 정본, 자율 승인·Posting, 대화방/장기 메모리 UI, 상시 queue worker, 인증 이메일 검증·비밀번호 복구·초대 이메일 발송은 별도 범위입니다. Kafka/vector DB/pgvector는 포함하지 않습니다.
+기초자료와 거래에서 전표를 작성하고 독립 승인·기표를 거쳐 원장과 시산표를 확인합니다. 채권·채무 부분정산, 은행·카드 대사와 [월마감](docs/accounting/period-closing.md)을 지원합니다. [고정자산](docs/accounting/fixed-asset-depreciation-rules.md)은 취득 전표 연결, 정액법 상각 초안, 승인·기표 후 월말 GL 대사까지 지원합니다.
 
-확정 가져오기 승격, 매출·매입 업무문서 → 거래·채권채무 연결, 은행·카드 대사와 Closing V1을 제공합니다. CLOSED 기간 BS/IS 스냅샷과 이를 사용하는 [Report Center V1](docs/accounting/report-periods.md#report-center-v1-사용자-경로)을 제공합니다. 재무상태표·손익계산서·재무비율을 PDF/XLSX/CSV로 생성하고 이력에서 내려받을 수 있습니다. 비교재무제표·CF/SCE·주석은 후속 범위입니다. 후속 작업 시작 시 최신 main과 Drive를 다시 대조합니다.
+마감한 기간의 BS·IS·CF·SCE·Notes를 지원 범위에서 대사하고 [전체 세트](docs/accounting/statement-set-approval.md)를 독립 승인해 Report Center에서 내보냅니다. [비교 제표](docs/accounting/comparative-financial-statements.md)는 같은 분류 체계의 BS·IS에 한정합니다.
+
+AI 회계팀은 전표 초안과 마감 승인 요청을 사람에게 인계합니다. [부가세·원천세 검토자료](docs/accounting/tax-preparation-handoff.md) 생성과 별도로 월별 자산 명세를 내려받을 수 있습니다. 대화방·장기 메모리 UI, 상시 큐 워커, 이메일 인증·비밀번호 복구·초대 이메일 발송은 별도 범위입니다. Kafka·벡터 DB·pgvector는 포함하지 않습니다. 자율 승인·기표, 세무 신고·납부, 물리적 연말 손익 대체는 지원하지 않습니다.
 
 ## 거래 기반 회계 제안 실행
 

@@ -1,10 +1,14 @@
 # 현재 구조와 기술 경계
 
-단일 설계 기준은 [AI_Accounting_Office_v0.2.6_통합설계_정본](https://drive.google.com/drive/folders/14f9qJtr7eKzC12n8GpdHcNc3Ff2nyYpf)입니다. 활성 문서만 사용하며 이전 버전 fallback은 없습니다. 이전 구현별 검증 문서는 당시 이력이며 현재 구현 상태의 정본은 이 문서와 README입니다.
+설계 기준은 `AI_Accounting_Office_v0.2.7_통합설계_정본`입니다. [제품 지원표](verification/product-capabilities.md)는 현재 구현과 남은 검증을 구분합니다.
 
 ## 실제 구현
 
-Identity/Company/RBAC, 회계 Master, Storage/Evidence/Intake, Onboarding/Data Exchange, Transaction/Journal/Approval/Posting/Reversal/GL/TB, Governance, Finance Subledger, Business Document, Bank/Card Reconciliation, Closing V1 및 CLOSED 기간 BS/IS 관계형 스냅샷이 구현되어 있습니다. 온보딩 Cutover는 Opening Journal의 기존 독립 승인·POST와 기초 AR/AP 승격까지 이어지고, Report Center V1은 BS/IS/재무비율의 PDF·XLSX·CSV 생성·이력·권한 다운로드를 제공합니다. 현금흐름표는 명시적 현금 범위·활동 분류, 증빙 기반 복합분개 배분, CLOSED 장부 직접 이벤트 읽기 투영·사전 점검과 BS/IS를 이용한 간접법 영업활동 대사 읽기 결과까지 구현됐습니다. Finance는 채권·채무·수금·지급·배분·Aging·GL 대사를 소유합니다. 실제 은행 이체·Tax·Asset/Inventory와 완성된 현금흐름표는 구현하지 않았습니다.
+회사별 인증과 권한 검사를 거쳐 기초자료·증빙·거래를 전표로 인계합니다. 온보딩 전환에서는 기초 전표와 기초 AR/AP 승격을 연결합니다. 기초 전표와 상각 전표도 기존 독립 승인·기표 절차를 따릅니다. Finance는 채권·채무, 수금·지급, 배분, 연령 분석과 GL 대사를 담당합니다. 실제 은행 이체는 실행하지 않습니다.
+
+`backend/app/assets`는 취득 전표를 참조하고 정책과 상각 실행 내역을 저장합니다. 상각 초안과 기표 누계를 구분하며 월말 대사 결과를 Closing에 제공합니다. [자산 명세](accounting/fixed-asset-depreciation-rules.md)는 조회 시점의 원천 해시를 재검증해 생성합니다. [세무 검토 화면](accounting/tax-preparation-handoff.md)에서 월별 명세로 이동하지만 세무 패키지에 자동 편입하거나 세무상 인정액을 계산하지 않습니다.
+
+Reporting은 마감된 기간의 BS·IS·CF·SCE·Notes를 [세트 승인](accounting/statement-set-approval.md) 시 원천별로 고정합니다. 개별 제표 생성과 전체 세트 승인은 별개입니다.
 
 P0 Runtime은 기존 거래에서 Tool 조회 → 구조화 계정 제안 → 결정론적 검증 → 사람 응답 대기 → 전표 **초안** 전달을 수행합니다. 별도의 읽기 전용 기간 질의는 Closing readiness와 CLOSED 기간 BS/IS 스냅샷을 기존 Tool Registry와 Application Service로 조회하며, `AI 회계팀` 화면에서 사용합니다. 동일 Registry의 인증된 로컬 stdio MCP는 외부 호스트에 허용된 회계 Tool을 제공하지만, 내부 Graph가 자기 MCP 서버를 호출하지는 않습니다. 원격 HTTP/OAuth MCP는 제공하지 않습니다. 실제 Gemini 호출은 선택 사항이며 기본 공급자는 Fake입니다. 대화방/장기 메모리와 자율 회계 승인은 제공하지 않습니다.
 
@@ -84,7 +88,7 @@ PR #14 병합 기준 main은 `f1915db34688e6dc41b46f0db08ef8a843e41520`입니다
 
 `015_period_closing`은 이미 배포된 014 이하 이력을 수정하지 않는 순방향 revision입니다. 회계기간에 `CLOSING`과 `close_version`을 추가하고 결산 실행·검사·조정·승인·감사 이벤트·멱등 명령을 관계형 테이블에 기록합니다. 활성 실행은 회사·기간별로 유일하며 검사 재실행은 기존 행을 지우지 않고 버전별 이력을 추가합니다.
 
-`closing` Application은 기존 총계정원장/시산표, AR/AP 원장 대사, 은행/카드 대사의 계산 결과를 조합합니다. 미처리 거래, 미승인 전표, 금융 미대사, AR/AP 차이, 시산표 불균형, 필수 조정을 BLOCKER로 판정하고 컷오프 날짜 차이는 WARNING으로 보입니다. 계산 입력의 digest가 달라진 실행은 재검사 전에는 마감할 수 없습니다. Asset/Inventory/Cost/Tax 미구현 상태는 서비스업 기본 월마감의 차단 사유로 만들지 않습니다.
+`closing`은 거래·전표·시산표·AR/AP·은행·카드·필수 조정의 검사 결과를 조합합니다. 자산 대사 행이 있을 때만 `ASSET_RECONCILIATION`을 추가합니다. 자산 차이는 검토 경고이며 미승인 전표 같은 기존 차단 조건은 유지합니다. 검사 원천 digest가 바뀌면 마감 전에 재검사합니다.
 
 결산조정은 기존 Journal 초안·독립 승인·Posting을 통과합니다. 일반 전표는 CLOSING 기간에 신규 작성하거나 기표할 수 없습니다. 최종 마감과 재개는 요청자와 다른 활성 권한자의 승인을 요구하고, 기간 상태·마감 버전·실행 상태·감사 이벤트를 하나의 작업단위로 변경합니다. 자동 역분개 대상은 다음 열린 기간의 기존 Reversal 명령으로 초안을 생성한 후 동일한 사람 승인 절차를 따릅니다. CLOSED 장부의 수정이나 GL 직접 쓰기는 없습니다.
 

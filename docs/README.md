@@ -2,7 +2,10 @@
 
 문서는 `accounting/`(회계·재무 계약), `onboarding/`(온보딩·자료 수집), `platform/`(인증·DB·Agent 기반), `guides/`(사용자 안내), `verification/`(당시 검증 기록)으로 나눴습니다. 이 파일과 아키텍처·환경·약어·개발 인수인계 문서는 `docs/`에 둡니다. Drive 복사 설계 정본은 별도 로컬 읽기 전용 폴더이며 Git에 포함하지 않습니다.
 
-현재 구현 상태는 [루트 README](../README.md)와 [아키텍처](architecture.md)를 기준으로 확인합니다. 설계 SSOT는 Google Drive의 `AI_Accounting_Office_v0.2.6_통합설계_정본`이며, GitHub main은 구현 사실의 기준입니다. 과거 PR의 SHA·테스트 수치가 적힌 검증 문서는 당시 실행 기록이므로 최신 구현 범위로 읽지 않습니다.
+설계 기준은 로컬 `AI_Accounting_Office_v0.2.7_통합설계_정본`입니다. 구현은 GitHub main과 [제품 지원표](verification/product-capabilities.md), [아키텍처](architecture.md)를 대조합니다. 검증 문서의 과거 SHA와 테스트 수치는 당시 기록입니다.
+
+- [고정자산 등록·상각·월말 명세 API](accounting/fixed-asset-depreciation-rules.md) → [월마감 검사](accounting/period-closing.md) → [세무 검토자료 인계](accounting/tax-preparation-handoff.md)
+- [회계 Pilot](verification/accounting-pilot-workflow.md) · [복구 훈련](platform/accounting-recovery.md) · [장애 대응](platform/incident-response.md)
 
 [잔여 제품 로드맵 Issue #83](https://github.com/chaehun0i/ai-accounting-office/issues/83)은 구현 순서와 미완료 범위를 추적합니다. Issue에 적힌 목표는 병합된 기능으로 간주하지 않으며, 각 단계의 실제 상태는 해당 PR과 최신 `main`을 확인합니다.
 

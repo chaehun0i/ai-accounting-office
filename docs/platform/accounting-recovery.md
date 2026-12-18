@@ -1,6 +1,6 @@
 # 회계 DB와 파일의 일관 복구
 
-로드맵 [#83](https://github.com/chaehun0i/ai-accounting-office/issues/83) · 로컬 v0.2.6 정본 「인프라_CICD_운영_관측」 복구 계약
+로드맵 [#83](https://github.com/chaehun0i/ai-accounting-office/issues/83) · 초기 설계 근거는 v0.2.6 「인프라_CICD_운영_관측」 복구 계약
 
 ## 복구 기준
 
