@@ -130,10 +130,41 @@ class Withholding(WithholdingCreate, FactRead):
     net_amount: Decimal
 
 
+# 같은 검증 코드를 화면, Agent 응답, 인계 명세에서 동일하게 설명한다.
+_GUIDANCE = {
+    "PROFILE_COMPLETE": "기간 전체를 포함하는 세무 프로필을 확인하세요.",
+    "DUPLICATE_TRANSACTION": "원거래의 중복 여부를 먼저 확인하세요.",
+    "TRANSACTION_STALE": "거래 변경분을 확인하고 세무 사실을 다시 등록하세요.",
+    "TRANSACTION_UNCONFIRMED": "거래 준비 상태를 확인하세요.",
+    "AMOUNT_MISMATCH": "거래 금액과 등록한 세무 금액을 대조하세요.",
+    "EVIDENCE_MISSING": "거래 증빙을 연결한 뒤 세무 사실을 정정하세요.",
+    "VAT_TREATMENT_MISSING": "거래의 부가세 분류와 근거를 입력하세요.",
+    "DEDUCTION_UNRESOLVED": "공제 여부와 근거를 검토하세요.",
+    "VAT_REGIME_REQUIRES_RULE": "과세 유형에 적용할 규칙을 확인하세요.",
+    "PAYMENT_COMPLETENESS_UNVERIFIED": "전체 지급 내역과 등록한 지급 건을 대조하세요.",
+    "RULES_UNVERIFIED": "공식 규칙의 출처와 적용일을 확인하세요.",
+    "REQUIRED_FORMS_UNRESOLVED": "필요한 신고 서식을 세무사와 확인하세요.",
+    "ACCOUNTING_ACCEPTANCE_REQUIRED": "회계 원천 반영 여부를 확인하세요.",
+    "REVIEW_REQUIRED": "세무사 검토가 필요합니다.",
+}
+
+
 class Check(Input):
     code: str
     severity: Literal["PASS", "WARN", "BLOCK"]
     source_id: UUID | None = None
+
+    # Tool Registry는 직렬화한 결과를 다시 검증하므로 응답 필드를 명시한다.
+    guidance: str = ""
+
+    @model_validator(mode="after")
+    def explain(self) -> Self:
+        self.guidance = (
+            "확인 완료"
+            if self.severity == "PASS"
+            else _GUIDANCE.get(self.code, "검토 근거를 확인하세요.")
+        )
+        return self
 
 
 class TransactionSource(Input):
