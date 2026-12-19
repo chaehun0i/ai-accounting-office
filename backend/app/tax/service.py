@@ -36,6 +36,7 @@ from app.tax.models import (
     VatModel,
     WithholdingModel,
 )
+from app.tax.payment_evidence import DETAIL_PERMISSIONS, connect_payments
 from app.tax.rules import prepare, source_digest
 from app.tax.unit_of_work import TaxUnitOfWork
 
@@ -349,12 +350,17 @@ class TaxService:
         with self.factory() as uow:
             access = require_company(uow, actor, company, "tax.read")
             uow.tax.lock(company)
-            return self.preparation_in(
+            prepared = self.preparation_in(
                 uow,
                 company,
                 period_id,
                 include_transactions="transaction.read" in access.permissions,
             )
+
+            prepared.payment_details_allowed = DETAIL_PERMISSIONS.issubset(access.permissions)
+            if not prepared.payment_details_allowed:
+                prepared.payment_proofs = ()
+            return prepared
 
     @staticmethod
     def preparation_in(
@@ -372,6 +378,7 @@ class TaxService:
             withholding,
             transactions,
         )
+        connect_payments(uow.session, company, result, transactions)
         if include_transactions:
             result.candidates = tuple(
                 TransactionSource.model_validate(row)
