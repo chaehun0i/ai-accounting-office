@@ -87,3 +87,12 @@ export function requestProblem(
   }
   return null;
 }
+
+// 미확정 배분과 확정된 영 잔액을 구분하고 서버의 소수 자릿수를 유지한다.
+export function paymentValue(value: string | null) {
+  return value ?? "미확인";
+}
+
+export function canReadSettlement(permissions: readonly string[]) {
+  return ["receivable.read", "payable.read", "journal.read", "evidence.read"].every(code => permissions.includes(code));
+}

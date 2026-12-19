@@ -9,13 +9,22 @@ import { FactForm, SetupForms, type Candidate } from "./source-forms";
 
 type TaxPeriod = { id: string; tax_type: "VAT" | "WITHHOLDING"; period_start: string; period_end: string };
 type Check = { guidance: string; code: string; severity: string; source_id: string | null };
-import { checkOrigin, requestProblem, scopeLabel, reviewRows, type Fact } from "./facts";
+import { paymentValue, canReadSettlement, checkOrigin, requestProblem, scopeLabel, reviewRows, type Fact } from "./facts";
+type PaymentProof = {
+  fact_id: string; kind: "AR" | "AP"; status: string; counterparty_id: string | null;
+  origin_id: string | null; origin_date: string | null; origin_amount: string | null;
+  settlement_id: string | null; settlement_date: string | null; payment_amount: string | null;
+  allocated: string | null; outstanding: string | null; unapplied: string | null;
+  origin_journal_id: string | null; payment_journal_id: string | null;
+  evidence_ids: string[]; origin_evidence_ids: string[]; issues: string[];
+};
 type Preparation = {
+  payment_details_allowed: boolean; payment_proofs: PaymentProof[];
   candidates: Candidate[];
   source_digest: string; status: string; package_source_valid: boolean; checks: Check[]; vat_items: Fact[]; withholding_items: Fact[];
   sales_supply: string; purchase_supply: string; purchase_tax: string; output_tax: string; deductible_input_tax: string; net_payments: string; withholding_tax: string; local_tax: string;
 };
-type TaxEvent = { id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
+type TaxEvent = { includes_settlements: boolean; id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
 type Preview = { data: { source_digest: string; checks: Check[]; next_path: string; status: string } };
 type Format = "CSV" | "PDF" | "XLSX";
 
@@ -135,6 +144,20 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       {source.status !== "NOT_STARTED" && (period.tax_type === "VAT"
         ? <p>매출 공급가액 {source.sales_supply} · 매출세액 {source.output_tax} · 매입 공급가액 {source.purchase_supply} · 매입세액 {source.purchase_tax} · 공제대상 매입세액 {source.deductible_input_tax}</p>
         : <p>순지급 {source.net_payments} · 원천세 {source.withholding_tax} · 지방세 {source.local_tax}</p>)}
+      <h3>기간 말 지급·수금 근거</h3>
+      {!source.payment_details_allowed ? <p>정산 상세 조회 권한이 필요합니다.</p>
+        : !source.payment_proofs.length ? <p>직접 연결된 정산 근거가 없습니다. 거래가 0건이라는 의미는 아닙니다.</p>
+        : <><p>직접 연결된 배분만 표시합니다. 여러 행에 반복되는 정산 총액과 잔액은 합산하지 마세요.</p>
+          {source.payment_proofs.map((p, i) => <details key={p.fact_id + i}>
+            <summary>{p.kind === "AR" ? "수금" : "지급"} · {p.status} · 배분 {paymentValue(p.allocated)} · 미결제 {paymentValue(p.outstanding)}</summary>
+            <p>사실 {p.fact_id} · 거래처 {p.counterparty_id ?? "미확인"}</p>
+            <p>원거래 {p.origin_id ?? "미연결"} · {p.origin_date} · {paymentValue(p.origin_amount)}</p>
+            <p>정산 {p.settlement_id ?? "미연결"} · {p.settlement_date} · 총액 {paymentValue(p.payment_amount)} · 미배분 {paymentValue(p.unapplied)}</p>
+            {p.origin_journal_id && <Link href={"/journals#journal-" + p.origin_journal_id}>원전표 {p.origin_journal_id}</Link>}
+            {p.payment_journal_id && <p><Link href={"/journals#journal-" + p.payment_journal_id}>정산 전표 {p.payment_journal_id}</Link></p>}
+            <p>원거래 증빙 {p.origin_evidence_ids.join(", ") || "미확인"} · 정산 증빙 {p.evidence_ids.join(", ") || "미확인"}</p>
+            <p>{p.issues.join(" · ")}</p>
+          </details>)}</>}
       <h3>검토 항목</h3>
       <ul>{source.checks.map((check, index) => <li key={check.code + index}>
         {check.severity} · {check.code} · {check.guidance}
@@ -178,7 +201,9 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       {event.created_at} · {event.format ?? "검토 기록"} · {event.id} · {event.actor_id} · {event.source_digest === source?.source_digest ? "현재 원천" : "이전 또는 미확인 원천"}
       {" · "}<code>{event.source_digest}</code>
       {event.format && <><br />SHA-256 <code>{event.file_sha256}</code>{" "}
-        <button type="button" onClick={() => void download(event)}>다운로드</button></>}
+        {event.includes_settlements && !canReadSettlement(company.permissions)
+          ? "정산 상세 권한 필요"
+          : <button type="button" onClick={() => void download(event)}>{event.includes_settlements ? "정산 포함 다운로드" : "다운로드"}</button>}</>}
     </li>)}</ul>
   </section>;
 }

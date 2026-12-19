@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewRows, requestProblem, checkOrigin, scopeLabel } from "../src/features/tax-preparation/facts.ts";
+import { paymentValue, canReadSettlement, reviewRows, requestProblem, checkOrigin, scopeLabel } from "../src/features/tax-preparation/facts.ts";
 
 const source = {
   id: "fact", revision: 2, transaction_id: "source", transaction_version: 1,
@@ -53,4 +53,12 @@ test("서울 기준 연도 경계에서 지난달과 이번 분기를 대조하�
   assert.ok(requestProblem("이번 분기 부가세", payment, now));
   assert.ok(requestProblem("세무자료 신고 제출", vat, now));
   assert.ok(requestProblem("올해 손익 검토자료", vat, now));
+});
+
+test("정산 근거는 미확인과 영 잔액을 구분하고 상세 권한을 모두 요구한다", () => {
+  assert.equal(paymentValue(null), "미확인");
+  assert.equal(paymentValue("0.0000"), "0.0000");
+  const rights = ["receivable.read", "payable.read", "journal.read", "evidence.read"];
+  assert.equal(canReadSettlement(rights), true);
+  for (const code of rights) assert.equal(canReadSettlement(rights.filter(r => r !== code)), false);
 });
