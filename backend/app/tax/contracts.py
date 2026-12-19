@@ -132,6 +132,16 @@ class Withholding(WithholdingCreate, FactRead):
 
 # 같은 검증 코드를 화면, Agent 응답, 인계 명세에서 동일하게 설명한다.
 _GUIDANCE = {
+    "PAYMENT_LINK_UNKNOWN": "정산 연결 미확인 · 미결제 판정이 아닙니다.",
+    "PAYMENT_OPEN": "기간 말까지 확정된 배분이 없습니다. 지급·수금 기록을 확인하세요.",
+    "PAYMENT_PARTIAL": "기간 말 미결제 잔액을 확인하세요.",
+    "PAYMENT_DRAFT": "미확정 배분은 지급 합계에 포함하지 않습니다.",
+    "PAYMENT_UNAPPLIED": "배분되지 않은 입출금 잔액을 확인하세요.",
+    "PAYMENT_REVERSAL": "역분개가 있어 정산과 잔액을 재검토해야 합니다.",
+    "PAYMENT_EVIDENCE_MISSING": "수금·지급 전표 증빙을 확인하세요.",
+    "PAYMENT_SOURCE_MISMATCH": "거래처·금액 또는 원거래 증빙 연결을 대조하세요.",
+    "PAYMENT_PENDING": "발생 전표의 승인·기표 상태를 확인하세요.",
+    "PAYMENT_ADJUSTMENT": "원거래 조정 내역과 잔액을 대조하세요.",
     "PROFILE_COMPLETE": "기간 전체를 포함하는 세무 프로필을 확인하세요.",
     "DUPLICATE_TRANSACTION": "원거래의 중복 여부를 먼저 확인하세요.",
     "TRANSACTION_STALE": "거래 변경분을 확인하고 세무 사실을 다시 등록하세요.",
@@ -178,7 +188,38 @@ class TransactionSource(Input):
     counterparty_id: UUID | None
 
 
+class PaymentProof(Input):
+    """세무 사실과 직접 연결된 배분의 기간 말 조회 결과. 금액을 세액에 합산하지 않는다."""
+
+    fact_id: UUID
+    kind: Literal["AR", "AP"]
+    origin_id: UUID | None
+    transaction_id: UUID | None
+    counterparty_id: UUID | None
+    origin_date: date | None
+    origin_amount: Decimal | None
+    origin_journal_id: UUID | None
+    origin_version: int | None
+    outstanding: Decimal | None
+    settlement_id: UUID | None
+    settlement_version: int | None
+    settlement_date: date | None
+    payment_journal_id: UUID | None
+    payment_transaction_id: UUID | None
+    payment_amount: Decimal | None
+    allocated: Decimal | None
+    unapplied: Decimal | None
+    status: str
+    evidence_ids: tuple[UUID, ...]
+    origin_evidence_ids: tuple[UUID, ...]
+    reversal_ids: tuple[UUID, ...]
+    issues: tuple[str, ...]
+
+
 class Preparation(Input):
+    payment_proofs: tuple[PaymentProof, ...] = ()
+    payment_details_allowed: bool = False
+
     period: Period
     profile_ids: tuple[UUID, ...]
     vat_items: tuple[Vat, ...]
@@ -207,6 +248,7 @@ class PreparationAction(Input):
 
 
 class PreparationEvent(Input):
+    includes_settlements: bool = False
     id: UUID
     actor_id: UUID
     period_id: UUID
