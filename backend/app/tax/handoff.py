@@ -23,6 +23,7 @@ from app.tax.contracts import (
 from app.tax.models import TaxPreparationEventModel as Event
 from app.tax.models import TaxToolTraceModel
 from app.tax.package import document
+from app.tax.payment_evidence import DETAIL_PERMISSIONS
 from app.tax.service import TaxService
 
 
@@ -82,7 +83,7 @@ class TaxHandoff:
         storage_key = None
         try:
             with self.tax.factory() as uow:
-                require_company(uow, actor, company, "tax.read")
+                access = require_company(uow, actor, company, "tax.read")
                 if payload.format is None:
                     require_company(uow, actor, company, "tax.treatment.approve")
                 uow.tax.lock(company)
@@ -133,6 +134,11 @@ class TaxHandoff:
                     )
                     if review is None or not source.package_source_valid:
                         raise StateConflict()
+                    # 파일 생성 권한과 조회 권한이 달라져도 과거 파일의 보호 등급은 유지한다.
+                    source.payment_details_allowed = DETAIL_PERMISSIONS.issubset(access.permissions)
+                    if not source.payment_details_allowed:
+                        source.payment_proofs = ()
+                    event.includes_settlements = bool(source.payment_proofs)
                     content, mime, extension = render(
                         document(source, company, now, review, payload.format), payload.format
                     )
@@ -188,6 +194,9 @@ class TaxHandoff:
             event = uow.tax.get(Event, company, event_id)
             if event is None or event.storage_object_id is None:
                 raise ResourceNotFound()
+            if event.includes_settlements:
+                for permission in sorted(DETAIL_PERMISSIONS):
+                    require_company(uow, actor, company, permission)
             stored = uow.tax.get(StorageObjectModel, company, event.storage_object_id)
             if stored is None or stored.status != "AVAILABLE":
                 raise ResourceNotFound()

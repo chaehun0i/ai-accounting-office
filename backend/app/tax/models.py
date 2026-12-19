@@ -240,6 +240,8 @@ class TaxToolTraceModel(UUIDPrimaryKey, Base):
 
 class TaxPreparationEventModel(UUIDPrimaryKey, Base):
     __tablename__ = "tax_preparation_events"
+    # 과거 파일의 권한을 현재 원천이나 파일명에서 추측하지 않는다.
+    includes_settlements: Mapped[bool] = mapped_column(server_default="false")
 
     company_id: Mapped[UUID]
     period_id: Mapped[UUID]

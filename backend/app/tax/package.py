@@ -57,6 +57,69 @@ def document(
     )
     vat = source.period.tax_type == "VAT"
     facts = source.vat_items if vat else source.withholding_items
+    # CSV는 기존 열과 행 유형을 보존한다. 지급 근거는 검증 행으로만 전달한다.
+    payment_rows = tuple(
+        (
+            str(p.fact_id),
+            p.kind,
+            str(p.origin_id or ""),
+            str(p.transaction_id or ""),
+            str(p.counterparty_id or ""),
+            str(p.origin_date or ""),
+            str(p.origin_amount) if p.origin_amount is not None else "",
+            str(p.origin_journal_id or ""),
+            str(p.origin_version or ""),
+            str(p.settlement_id or ""),
+            str(p.settlement_version or ""),
+            str(p.settlement_date or ""),
+            str(p.payment_journal_id or ""),
+            str(p.payment_transaction_id or ""),
+            str(p.payment_amount) if p.payment_amount is not None else "",
+            str(p.allocated) if p.allocated is not None else "",
+            str(p.unapplied) if p.unapplied is not None else "",
+            str(p.outstanding) if p.outstanding is not None else "",
+            p.status,
+            ", ".join(map(str, p.origin_evidence_ids)),
+            ", ".join(map(str, p.evidence_ids)),
+            ", ".join(map(str, p.reversal_ids)),
+            ", ".join(p.issues),
+        )
+        for p in source.payment_proofs
+    )
+    payment_columns = (
+        "사실",
+        "구분",
+        "보조부",
+        "원거래",
+        "거래처",
+        "발생일",
+        "원금",
+        "발생 전표",
+        "원천 버전",
+        "정산",
+        "정산 버전",
+        "정산일",
+        "정산 전표",
+        "지급 거래",
+        "정산 총액",
+        "확정 배분",
+        "미배분",
+        "기말 미결제",
+        "정산 상태",
+        "발생 증빙",
+        "정산 증빙",
+        "역분개",
+        "검토 코드",
+    )
+    scope = (
+        "정산 상세 권한 없음"
+        if not source.payment_details_allowed
+        else (
+            "직접 연결 없음 · 미결제 판정 불가"
+            if not payment_rows
+            else "기간 말 직접 연결 · 정산 총액과 잔액은 반복 합산 금지"
+        )
+    )
     metadata = (
         ("명세 버전", "2"),
         (
@@ -94,6 +157,10 @@ def document(
         if format != "PDF"
         else ()
     )
+    summary_rows: tuple[tuple[str, str, str], ...] = (
+        *summary,
+        ("AR/AP 검토 범위", scope, "세무 귀속·공제 판단 제외"),
+    )
     profiles = tuple(("세무 프로필", str(profile), "") for profile in source.profile_ids)
     checks = tuple((c.code, str(c.source_id or ""), c.severity, c.guidance) for c in source.checks)
     if format == "CSV":
@@ -103,9 +170,22 @@ def document(
             metadata,
             ("행 유형", "항목", "원천 / 값", "상태 / 값", "확인 사항", *columns),
             (
-                *(("요약", *s, "", *blank) for s in (*summary, *profiles)),
+                *(("요약", *s, "", *blank) for s in (*summary_rows, *profiles)),
                 *(("상세", "", "", "", "", *r) for r in details),
                 *(("검증", *c, *blank) for c in checks),
+                *(
+                    (
+                        "검증",
+                        "AR_AP",
+                        row[0],
+                        row[18],
+                        " · ".join(
+                            f"{k}={v}" for k, v in zip(payment_columns, row, strict=True) if v
+                        ),
+                        *blank,
+                    )
+                    for row in payment_rows
+                ),
             ),
         )
     head = ("항목", "원천 / 값", "상태 / 값")
@@ -113,9 +193,10 @@ def document(
         return ReportDocument(
             metadata,
             head,
-            (*summary, *profiles),
+            (*summary_rows, *profiles),
             (
                 ("부가세 거래" if vat else "원천세 지급", columns, details),
+                *((("정산 근거", payment_columns, payment_rows),) if payment_rows else ()),
                 ("전달 체크리스트", ("검사", "원천 ID", "상태", "확인 사항"), checks),
             ),
         )
@@ -138,11 +219,24 @@ def document(
                 *provenance(payment),
             )
         )
+    for p in source.payment_proofs:
+        rows.extend(
+            (
+                ("정산 연결", str(p.fact_id), p.kind),
+                ("정산", str(p.settlement_id or "미연결"), p.status),
+                (
+                    "배분 / 잔액",
+                    str(p.allocated) if p.allocated is not None else "미확정",
+                    str(p.outstanding) if p.outstanding is not None else "미확인",
+                ),
+                ("정산 전표", str(p.payment_journal_id or ""), str(p.settlement_date or "")),
+            )
+        )
     # PDF는 긴 원천 식별자와 조치 문구를 별도 줄에 표시한다.
     return ReportDocument(
         metadata,
         head,
-        (*summary, *profiles, *rows),
+        (*summary_rows, *profiles, *rows),
         (
             (
                 "전달 체크리스트",
