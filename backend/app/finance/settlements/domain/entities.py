@@ -27,3 +27,5 @@ class Settlement:
     version: int
     unapplied_amount: Decimal
     allocations: tuple[Allocation, ...]
+    reversal_id: UUID | None = None
+    reversal_status: str | None = None

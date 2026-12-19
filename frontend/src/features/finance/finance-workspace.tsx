@@ -8,7 +8,7 @@ import type { Company } from "@/features/companies/selection-state";
 import { localDate } from "@/shared/calendar";
 import { displayAmount } from "@/shared/amount";
 import { OfficeDialog } from "@/shared/ui/dialog";
-import { allocationSummary, agingLabel, collected, financeStatus, type Obligation, type Settlement } from "./model";
+import { allocationReview, allocationSummary, agingLabel, collected, financeStatus, type Obligation, type Settlement } from "./model";
 
 type Journal = { id: string; journal_no: string; description: string; entry_date: string; status: string };
 type Aging = { total_outstanding: string; overdue: string; due_7d: string; due_30d: string };
@@ -21,6 +21,8 @@ export function FinanceWorkspace({ company, kind }: { company: Company; kind: "A
   const action = kind === "AR" ? "수금" : "지급";
   const canRecord = company.permissions.includes(kind === "AR" ? "collection.record" : "payment.record");
   const [asOf, setAsOf] = useState(localDate);
+  const [onlyExceptions, filterExceptions] = useState(false);
+  const [party, filterParty] = useState("");
   const [rows, setRows] = useState<Obligation[]>([]);
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [journals, setJournals] = useState<Journal[]>([]);
@@ -107,13 +109,20 @@ export function FinanceWorkspace({ company, kind }: { company: Company; kind: "A
 
   let allocation = null;
   try { if (editing) allocation = allocationSummary(editing.total_amount, Object.values(amounts)); } catch { /* 잘못된 금액은 저장 전에 안내합니다. */ }
+  const targets = new Map(rows.map(row => [row.id, row]));
+  const visible = settlements.filter(s => s.settlement_date <= asOf)
+    .map(value => ({value, ...allocationReview(value, targets)}))
+    .filter(({value, messages}) => (!onlyExceptions || messages.length > 0) &&
+      (!party.trim() || value.allocations.some(line =>
+        targets.get(line.target_id)?.counterparty_name.includes(party.trim()))));
+  const staleDraft = editing && allocationReview(editing, targets).stale;
   const dirty = editing && JSON.stringify(Object.entries(amounts).filter(([, value]) => value && value !== "0").sort()) !== JSON.stringify(editing.allocations.map(line => [line.target_id, line.allocated_amount]).sort());
 
   return <section className="panel" aria-busy={loading || busy}>
     <div className="section-heading"><div><h2>{title} 관리</h2><p>장부에 반영된 전표를 기준으로 {action} 내역과 남은 금액을 확인합니다.</p></div>
       {canRecord && <div className="button-row"><button onClick={() => setDialog("source")} disabled={busy}>{title} 등록</button><button onClick={() => setDialog("settlement")} disabled={busy}>{action} 등록</button></div>}</div>
-    <label>조회 기준일<input type="date" value={asOf} onChange={event => { setAsOf(event.target.value); setSelected(null); setLoading(true); }} /></label>
-    {error && <div role="alert"><p>{error}</p><button onClick={() => { setLoading(true); setRevision(value => value + 1); }}>최신 내용 다시 불러오기</button></div>}
+    <label>조회 기준일<input type="date" value={asOf} onChange={event => { setAsOf(event.target.value); setEditing(null); setSelected(null); setLoading(true); }} /></label>
+    {error && <div role="alert"><p>{error}</p><button onClick={() => { setEditing(null); setSelected(null); setLoading(true); setRevision(value => value + 1); }}>최신 내용 다시 불러오기</button></div>}
     {notice && <p role="status">{notice}</p>}
     {loading ? <p role="status">잔액을 불러오는 중입니다…</p> : <>
       {aging && <div className="summary-grid"><p>남은 금액 <strong>{displayAmount(aging.total_outstanding)}원</strong></p><p>기한 경과 <strong>{displayAmount(aging.overdue)}원</strong></p><p>7일 내 기한 <strong>{displayAmount(aging.due_7d)}원</strong></p><p>30일 내 기한 <strong>{displayAmount(aging.due_30d)}원</strong></p></div>}
@@ -121,7 +130,24 @@ export function FinanceWorkspace({ company, kind }: { company: Company; kind: "A
       <h3>원장과 잔액 대사</h3>{reconciliation && <><p role="status">{reconciliation.status === "MATCHED" ? "보조부와 원장 잔액이 일치합니다." : "잔액에 차이가 있습니다. 미등록 발생 전표 또는 미확정 배분을 확인해 주세요."}</p><p>보조부 {displayAmount(reconciliation.subledger_amount)}원 · 원장 {displayAmount(reconciliation.gl_amount)}원 · 차이 {displayAmount(reconciliation.difference)}원</p><ul>{reconciliation.rows.map(row => <li key={row.account_id}>{row.account_name}: {row.status === "MATCHED" ? "일치" : `차이 ${displayAmount(row.difference)}원`}</li>)}</ul></>}
       <h3>{action} 기록</h3><p>실제 은행 이체 기능이 아닙니다. 이미 확정한 회계 전표에 배분 근거를 연결합니다.</p>
       {!canRecord && <p>현재 권한으로는 조회만 가능합니다. 등록이 필요하면 회사 관리자에게 권한을 요청해 주세요.</p>}
-      {settlements.length === 0 ? <p>등록된 {action} 기록이 없습니다.</p> : <ul>{settlements.map(value => <li key={value.id}>{value.settlement_date} · {displayAmount(value.total_amount)}원 · {financeStatus[value.status]} · 미배분 {displayAmount(value.unapplied_amount)}원 {canRecord && value.status === "DRAFT" && <button onClick={() => startAllocation(value)}>배분 검토</button>}</li>)}</ul>}
+      <label>배분 대상 거래처 <input value={party} onChange={e => filterParty(e.target.value)} /></label>
+      <label><input type="checkbox" checked={onlyExceptions} onChange={e => filterExceptions(e.target.checked)} /> 검토 필요 건만</label>
+      {visible.length === 0 ? <p>조회 조건에 맞는 {action} 기록이 없습니다.</p> : <ul>
+        {visible.map(({value, messages, allocated}) => <li key={value.id}>
+          <strong>{value.settlement_date} · {financeStatus[value.status]}</strong>
+          <p>총액 {displayAmount(value.total_amount)}원 · {value.status === "DRAFT" ? "배분 예정" : "확정 배분"} {displayAmount(allocated)}원 · 미배분 {displayAmount(value.unapplied_amount)}원</p>
+          {messages.map(message => <p key={message}>{message}</p>)}
+          <Link href={`/journals#journal-${value.journal_entry_id}`}>{action} 전표</Link>{" "}
+          {value.reversal_id && <Link href={`/journals#journal-${value.reversal_id}`}>역분개 · {value.reversal_status}</Link>}
+          {value.allocations.map(line => {
+            const target = targets.get(line.target_id);
+            return target && <p key={line.target_id}><button onClick={() => setSelected(target)}>{target.counterparty_name} · 원거래 확인</button>{" "}
+              배분 {displayAmount(line.allocated_amount)}원 · 기준일 잔액 {displayAmount(target.outstanding_amount)}원</p>;
+          })}
+          {canRecord && value.status === "DRAFT" && !value.reversal_id &&
+            <button onClick={() => startAllocation(value)} disabled={busy}>배분 검토</button>}
+        </li>)}
+      </ul>}
     </>}
     <OfficeDialog open={dialog !== null} onClose={() => setDialog(null)} busy={busy} title={dialog === "source" ? `${title} 등록` : `${action} 등록`} description="승인과 장부 반영이 끝난 전표를 선택해 주세요.">
       {error && <p role="alert">{error}</p>}
@@ -134,10 +160,10 @@ export function FinanceWorkspace({ company, kind }: { company: Company; kind: "A
       {error && <p role="alert">{error}</p>}
       {editing && <><p>총액 {displayAmount(editing.total_amount)}원 · 배분 {allocation ? displayAmount(allocation.allocated) : "금액 확인 필요"}원 · 미배분 {allocation ? displayAmount(allocation.unapplied) : "—"}원</p>
         {rows.filter(row => row.status !== "SETTLED").map(row => <label key={row.id}>{row.counterparty_name} · 남은 {displayAmount(row.outstanding_amount)}원<input aria-label={`${row.counterparty_name} 배분액`} value={amounts[row.id] ?? ""} onChange={event => setAmounts(values => ({ ...values, [row.id]: event.target.value }))} inputMode="decimal" /></label>)}
-        <button onClick={saveAllocation} disabled={busy || !allocation?.valid || !dirty}>배분 저장</button><button onClick={confirm} disabled={busy || !!dirty}>배분 확정</button><p>미배분액은 잔액으로 보존됩니다. 확정 후에는 이 기록의 배분을 수정할 수 없습니다.</p></>}
+        <button onClick={saveAllocation} disabled={busy || !allocation?.valid || (!dirty && !staleDraft)}>배분 저장</button><button onClick={confirm} disabled={busy || !!dirty || !!staleDraft}>배분 확정</button><p>미배분액은 잔액으로 보존됩니다. 확정 후에는 이 기록의 배분을 수정할 수 없습니다.</p></>}
     </OfficeDialog>
     <OfficeDialog open={selected !== null} onClose={() => setSelected(null)} title={`${title} 상세`} description="발생 전표와 배분 내역을 통해 출처를 확인합니다.">
-      {selected && <><h3>{selected.counterparty_name}</h3><p>남은 금액 {displayAmount(selected.outstanding_amount)}원</p>{selected.origin_journal_id ? <Link href={`/journals#journal-${selected.origin_journal_id}`}>발생 전표 확인</Link> : <p>발생 문서가 확정되었습니다. 전표 장부 반영은 별도로 진행합니다.</p>}<p>거래 출처: {selected.source_transaction_id ?? "직접 작성한 전표"}</p><p>파일 접수 출처: {selected.import_id ?? "파일 접수 출처 없음"}</p><p>연결 증빙 {selected.evidence_ids.length}건</p><ul>{settlements.filter(value => value.allocations.some(line => line.target_id === selected.id)).map(value => <li key={value.id}>{value.settlement_date} · {financeStatus[value.status]} · {displayAmount(value.allocations.find(line => line.target_id === selected.id)?.allocated_amount ?? "0")}원</li>)}</ul></>}
+      {selected && <><h3>{selected.counterparty_name}</h3><p>남은 금액 {displayAmount(selected.outstanding_amount)}원</p>{selected.origin_journal_id ? <Link href={`/journals#journal-${selected.origin_journal_id}`}>발생 전표 확인</Link> : <p>발생 문서가 확정되었습니다. 전표 장부 반영은 별도로 진행합니다.</p>}<p>거래 출처: {selected.source_transaction_id ?? "직접 작성한 전표"}</p><p>파일 접수 출처: {selected.import_id ?? "파일 접수 출처 없음"}</p><p>연결 증빙 {selected.evidence_ids.length}건</p><ul>{settlements.filter(value => value.settlement_date <= asOf && value.allocations.some(line => line.target_id === selected.id)).map(value => <li key={value.id}>{value.settlement_date} · {financeStatus[value.status]} · {displayAmount(value.allocations.find(line => line.target_id === selected.id)?.allocated_amount ?? "0")}원</li>)}</ul></>}
     </OfficeDialog>
   </section>;
 }

@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.accounting.journals.infrastructure.models import JournalModel
 from app.finance.settlements.domain.entities import Allocation, Settlement
 from app.finance.settlements.infrastructure.models import (
     CollectionAllocationModel,
@@ -65,7 +66,15 @@ class SettlementRepository:
                 .order_by(getattr(self.line, self.target_column))
             )
         )
+        reversal = self.session.execute(
+            select(JournalModel.id, JournalModel.status).where(
+                JournalModel.company_id == company_id,
+                JournalModel.reversal_of_id == row.journal_entry_id,
+            )
+        ).one_or_none()
         return Settlement(
+            reversal_id=reversal.id if reversal else None,
+            reversal_status=reversal.status if reversal else None,
             id=row.id,
             company_id=company_id,
             journal_entry_id=row.journal_entry_id,

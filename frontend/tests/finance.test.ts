@@ -1,7 +1,7 @@
 // 금액 표현과 정산 상태, 사용자 권한에 따른 후속 행동을 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allocationSummary, agingLabel, financeStatus } from "../src/features/finance/model.ts";
+import { allocationReview, allocationSummary, agingLabel, financeStatus } from "../src/features/finance/model.ts";
 import { canVisit } from "../src/features/navigation/routes.ts";
 import { displayAmount } from "../src/shared/amount.ts";
 
@@ -35,4 +35,15 @@ test("채권과 채무 메뉴는 각각 서버 권한에 연결됩니다", () =>
   assert.equal(canVisit("/payables", ["receivable.read"]), false);
   assert.equal(canVisit("/receivables", ["receivable.read"]), true);
   assert.equal(canVisit("/payables", ["payable.read"]), true);
+});
+
+test("초안 버전 충돌과 확정 미배분, 역분개를 구분한다", () => {
+  const item = {id:"s",journal_entry_id:"j",settlement_date:"2026-01-01",version:1,
+    status:"DRAFT",total_amount:"100",unapplied_amount:"30",
+    allocations:[{target_id:"o",allocated_amount:"70",expected_version:1}]};
+  assert.equal(allocationReview(item, new Map()).stale, true);
+  const result = allocationReview({...item,status:"UNAPPLIED",reversal_id:"r"}, new Map());
+  assert.equal(result.stale,false);
+  assert.equal(result.allocated,"70.0000");
+  assert.match(result.messages.join(" "),/역분개.*미배분/);
 });

@@ -86,6 +86,8 @@ class SettlementRead(BaseModel):
     version: int
     unapplied_amount: Decimal
     allocations: list[AllocationInput]
+    reversal_id: UUID | None
+    reversal_status: str | None
 
 
 class AgingRead(BaseModel):

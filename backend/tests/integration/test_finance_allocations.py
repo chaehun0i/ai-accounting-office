@@ -172,3 +172,39 @@ def test_overallocation_and_rollback(api_client, auth_service, kind, monkeypatch
     unchanged = api_client.get(f"/{targets}/{target['id']}?as_of=2026-01-31", headers=writer).json()
     assert unchanged["version"] == target["version"]
     assert Decimal(unchanged["outstanding_amount"]) == 100
+
+
+@pytest.mark.parametrize("kind", ["AR", "AP"])
+def test_review_draft_period_and_reversal(api_client, auth_service, kind):
+    from sqlalchemy import text
+
+    from tests.integration.test_journal_flow import command
+
+    owner, writer, payload, accounts, cp, connection = finance_setup(api_client, auth_service)
+    target = make_source(api_client, owner, writer, payload, accounts, cp, kind, 100)
+    path, record = make_record(api_client, owner, writer, payload, accounts, cp, kind, 80, 60)
+    draft = allocate(api_client, writer, path, record, [(target, 50)])
+    failed = confirm(api_client, writer, path, draft)
+    assert failed.json()["code"] == "SETTLEMENT_JOURNAL_MISMATCH"
+    fixed = allocate(api_client, writer, path, draft, [(target, 60)])
+
+    # 정정한 초안도 확정 시점의 기간 잠금과 역분개 상태를 다시 확인한다.
+    def set_status(status):
+        connection.execute(
+            text("UPDATE accounting_periods SET status=:s WHERE id=:id"),
+            {"s": status, "id": payload["accounting_period_id"]},
+        )
+
+    set_status("CLOSING")
+    assert confirm(api_client, writer, path, fixed).json()["code"] == "PERIOD_NOT_OPEN"
+    set_status("OPEN")
+    url = "/journals/" + record["journal_entry_id"]
+    journal = api_client.get(url, headers=writer).json()
+    reversal = command(api_client, owner, journal, "reverse", reversal_date="2026-01-03")
+    assert reversal.status_code == 200, reversal.text
+    assert confirm(api_client, writer, path, fixed).json()["code"] == "SETTLEMENT_REVERSAL_REVIEW"
+    current = api_client.get(f"/{path}/{record['id']}", headers=writer).json()
+    assert current["status"] == "DRAFT"
+    assert current["reversal_id"] == reversal.json()["id"]
+    assert current["reversal_status"] == "DRAFT"
+    assert api_client.get(url, headers=writer).json() == journal

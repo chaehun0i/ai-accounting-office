@@ -9,6 +9,7 @@ export type Obligation = {
 };
 export type Settlement = {
   id: string; journal_entry_id: string; settlement_date: string; total_amount: string;
+  reversal_id?: string | null; reversal_status?: string | null;
   status: string; version: number; unapplied_amount: string;
   allocations: { target_id: string; allocated_amount: string; expected_version: number }[];
 };
@@ -28,4 +29,20 @@ export function collected(value: Obligation) {
 export function agingLabel(due: string, asOf: string) {
   const days = Math.floor((Date.parse(asOf) - Date.parse(due)) / 86400000);
   return days <= 0 ? "기한 전" : days <= 30 ? "1~30일 경과" : days <= 60 ? "31~60일 경과" : days <= 90 ? "61~90일 경과" : "90일 초과";
+}
+
+// 초안 배분액은 기표된 현금과 구분한다. 확정 후 대상 버전은 잔액 갱신으로 달라질 수 있다.
+export function allocationReview(value: Settlement, targets: Map<string, Obligation>) {
+  const draft = value.status === "DRAFT";
+  const stale = draft && value.allocations.some(line =>
+    targets.get(line.target_id)?.version !== line.expected_version);
+  const total = allocationSummary(value.total_amount, value.allocations.map(line => line.allocated_amount));
+  const messages: string[] = [];
+  if (value.reversal_id) messages.push("역분개 상태를 확인하세요. 정산 취소로 자동 처리되지 않습니다.");
+  if (stale) messages.push("배분 대상이 변경됐습니다. 최신 잔액 확인 후 다시 저장하세요.");
+  if (draft) messages.push("배분 검토와 확정이 필요합니다.");
+  if (!draft && units(value.unapplied_amount) > 0n) messages.push("미배분액의 후속 처리 근거를 확인하세요.");
+  if (value.allocations.some(line => targets.get(line.target_id)?.status === "PARTIAL"))
+    messages.push("부분 정산 후 남은 잔액을 확인하세요.");
+  return { stale, messages, allocated: total.allocated };
 }

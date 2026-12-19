@@ -7,6 +7,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from app.accounting.journals.application.posted_facts import posted_journal
+from app.accounting.journals.domain.entities import Journal
 from app.accounting.journals.domain.errors import AccountingError
 from app.companies.application.service import require_company
 from app.contracts.access_errors import ResourceNotFound
@@ -22,6 +23,21 @@ from app.finance.settlements.application.policy import (
 from app.finance.settlements.domain.entities import Allocation, Settlement
 from app.finance.settlements.domain.rules import check_version, positive
 from app.identity.users.domain.entities import Principal
+
+
+def check_settlement_source(uow: FinanceUnitOfWork, company: UUID, journal_id: UUID) -> Journal:
+    # 같은 요청 재시도는 기존 영수증으로 돌려주되, 새 배분은 마감과 경합하지 않게 한다.
+    journal = posted_journal(uow, company, journal_id)
+    uow.lock_period(company, journal.accounting_period_id)
+    period = uow.periods.get(company_id=company, resource_id=journal.accounting_period_id)
+    if period is None or period.status != "OPEN":
+        raise AccountingError("PERIOD_NOT_OPEN", "열린 정산 기간에서만 변경할 수 있습니다.", 409)
+    if uow.journals.reversal(company, journal_id):
+        raise AccountingError(
+            "SETTLEMENT_REVERSAL_REVIEW", "역분개 전표의 처리 상태를 확인하세요.", 409
+        )
+
+    return journal
 
 
 class FinanceService(ObligationService):
@@ -64,12 +80,14 @@ class FinanceService(ObligationService):
                 value = repo.get(company, replay)
                 assert value is not None
                 return value
-            journal = posted_journal(uow, company, journal_id)
+            journal = check_settlement_source(uow, company, journal_id)
             if journal.entry_date != settlement_date or journal.reversal_of_id:
                 raise AccountingError(
                     "BUSINESS_RULE_VIOLATION", "수금·지급 전표와 일자를 확인해 주세요."
                 )
-            if repo.origin(company, journal_id):
+            if repo.origin(company, journal_id) or uow.settlements(
+                "AP" if kind == "AR" else "AR"
+            ).origin(company, journal_id):
                 raise AccountingError(
                     "IDEMPOTENCY_CONFLICT", "이미 등록한 수금·지급 전표입니다.", 409
                 )
@@ -127,6 +145,7 @@ class FinanceService(ObligationService):
                 raise AccountingError(
                     "STATE_TRANSITION_NOT_ALLOWED", "이미 확정한 배분은 변경할 수 없습니다.", 409
                 )
+            check_settlement_source(uow, company, value.journal_entry_id)
             lines = value.allocations if allocations is None else allocations
             if len({line.target_id for line in lines}) != len(lines):
                 raise AccountingError("BUSINESS_RULE_VIOLATION", "배분 대상이 중복되었습니다.")
@@ -140,6 +159,12 @@ class FinanceService(ObligationService):
                 target = uow.obligations(kind).get(company, line.target_id, date.max, lock=True)
                 if target is None:
                     raise ResourceNotFound()
+                if target.origin_journal_id and uow.journals.reversal(
+                    company, target.origin_journal_id
+                ):
+                    raise AccountingError(
+                        "SETTLEMENT_REVERSAL_REVIEW", "발생 전표의 역분개를 확인하세요.", 409
+                    )
                 check_version(target.version, line.expected_version)
                 if target.origin_date > value.settlement_date:
                     raise AccountingError(
