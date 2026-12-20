@@ -243,7 +243,7 @@ python -m pytest --require-postgres
 
 마감한 기간의 BS·IS·CF·SCE·Notes를 지원 범위에서 대사하고 [전체 세트](docs/accounting/statement-set-approval.md)를 독립 승인해 Report Center에서 내보냅니다. [비교 제표](docs/accounting/comparative-financial-statements.md)는 같은 분류 체계의 BS·IS에 한정합니다.
 
-AI 회계팀은 전표 초안과 마감 승인 요청을 사람에게 인계합니다. [부가세·원천세 검토자료](docs/accounting/tax-preparation-handoff.md) 생성과 별도로 월별 자산 명세를 내려받을 수 있습니다. 대화방·장기 메모리 UI, 상시 큐 워커, 이메일 인증·비밀번호 복구·초대 이메일 발송은 별도 범위입니다. Kafka·벡터 DB·pgvector는 포함하지 않습니다. 자율 승인·기표, 세무 신고·납부, 물리적 연말 손익 대체는 지원하지 않습니다.
+AI 회계팀은 전표 초안과 마감 승인 요청을 사람에게 인계합니다. [부가세·원천세 및 소득세·법인세 장부 검토자료](docs/accounting/tax-preparation-handoff.md)를 준비하고, 권한에 따라 자산 취득·상각 명세를 확인할 수 있습니다. 대화방·장기 메모리 UI, 상시 큐 워커, 이메일 인증·비밀번호 복구·초대 이메일 발송은 별도 범위입니다. Kafka·벡터 DB·pgvector는 포함하지 않습니다. 자율 승인·기표, 세무 신고·납부, 물리적 연말 손익 대체는 지원하지 않습니다.
 
 ## 거래 기반 회계 제안 실행
 
