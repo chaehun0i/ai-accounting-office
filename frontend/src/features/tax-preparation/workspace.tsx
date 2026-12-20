@@ -19,12 +19,14 @@ type PaymentProof = {
   evidence_ids: string[]; origin_evidence_ids: string[]; issues: string[];
 };
 type Preparation = {
+  sheets: {title:string; columns:string[]; rows:string[][]}[];
+  details_visible:boolean;
   payment_details_allowed: boolean; payment_proofs: PaymentProof[];
   candidates: Candidate[];
   source_digest: string; status: string; package_source_valid: boolean; checks: Check[]; vat_items: Fact[]; withholding_items: Fact[];
   sales_supply: string; purchase_supply: string; purchase_tax: string; output_tax: string; deductible_input_tax: string; net_payments: string; withholding_tax: string; local_tax: string;
 };
-type TaxEvent = { includes_settlements: boolean; id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
+type TaxEvent = { includes_assets: boolean; includes_settlements: boolean; id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
 type Preview = { data: { source_digest: string; checks: Check[]; next_path: string; status: string } };
 type Format = "CSV" | "PDF" | "XLSX";
 
@@ -144,6 +146,12 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       {source.status !== "NOT_STARTED" && (period.tax_type === "VAT"
         ? <p>매출 공급가액 {source.sales_supply} · 매출세액 {source.output_tax} · 매입 공급가액 {source.purchase_supply} · 매입세액 {source.purchase_tax} · 공제대상 매입세액 {source.deductible_input_tax}</p>
         : <p>순지급 {source.net_payments} · 원천세 {source.withholding_tax} · 지방세 {source.local_tax}</p>)}
+      {source.sheets.map(sheet => <details key={sheet.title}>
+        <summary>{sheet.title} · {sheet.rows.length}행</summary>
+        <div style={{ overflowX: "auto" }}><table><thead><tr>{sheet.columns.map(col => <th key={col}>{col}</th>)}</tr></thead>
+          <tbody>{sheet.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell || "—"}</td>)}</tr>)}</tbody></table></div>
+      </details>)}
+      {!source.details_visible && period.tax_type !== "WITHHOLDING" && <p>상세 조회 권한이 없어 검증 항목만 표시합니다.</p>}
       <h3>기간 말 지급·수금 근거</h3>
       {!source.payment_details_allowed ? <p>정산 상세 조회 권한이 필요합니다.</p>
         : !source.payment_proofs.length ? <p>직접 연결된 정산 근거가 없습니다. 거래가 0건이라는 의미는 아닙니다.</p>
@@ -201,7 +209,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       {event.created_at} · {event.format ?? "검토 기록"} · {event.id} · {event.actor_id} · {event.source_digest === source?.source_digest ? "현재 원천" : "이전 또는 미확인 원천"}
       {" · "}<code>{event.source_digest}</code>
       {event.format && <><br />SHA-256 <code>{event.file_sha256}</code>{" "}
-        {event.includes_settlements && !canReadSettlement(company.permissions)
+        {event.includes_assets && !source?.details_visible ? "회계 상세 권한 필요" : event.includes_settlements && !canReadSettlement(company.permissions)
           ? "정산 상세 권한 필요"
           : <button type="button" onClick={() => void download(event)}>{event.includes_settlements ? "정산 포함 다운로드" : "다운로드"}</button>}</>}
     </li>)}</ul>

@@ -14,6 +14,7 @@ from app.contracts.access_errors import (
 )
 from app.core.digests import digest
 from app.identity.users.domain.entities import Principal
+from app.tax.asset_source import ASSET_READ, attach_assets
 from app.tax.contracts import (
     Period,
     PeriodCreate,
@@ -357,6 +358,9 @@ class TaxService:
                 include_transactions="transaction.read" in access.permissions,
             )
 
+            prepared.details_visible = ASSET_READ.issubset(access.permissions)
+            if not prepared.details_visible:
+                prepared.sheets = ()
             prepared.payment_details_allowed = DETAIL_PERMISSIONS.issubset(access.permissions)
             if not prepared.payment_details_allowed:
                 prepared.payment_proofs = ()
@@ -378,6 +382,7 @@ class TaxService:
             withholding,
             transactions,
         )
+        attach_assets(uow.session, company, result)
         connect_payments(uow.session, company, result, transactions)
         if include_transactions:
             result.candidates = tuple(

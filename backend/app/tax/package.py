@@ -176,6 +176,18 @@ def document(
                 *(
                     (
                         "검증",
+                        sheet.title,
+                        row[0],
+                        row[-1],
+                        " · ".join(f"{k}={v}" for k, v in zip(sheet.columns, row, strict=True)),
+                        *blank,
+                    )
+                    for sheet in source.sheets
+                    for row in sheet.rows
+                ),
+                *(
+                    (
+                        "검증",
                         "AR_AP",
                         row[0],
                         row[18],
@@ -197,10 +209,22 @@ def document(
             (
                 ("부가세 거래" if vat else "원천세 지급", columns, details),
                 *((("정산 근거", payment_columns, payment_rows),) if payment_rows else ()),
+                *((sheet.title, sheet.columns, sheet.rows) for sheet in source.sheets),
                 ("전달 체크리스트", ("검사", "원천 ID", "상태", "확인 사항"), checks),
             ),
         )
     rows: list[tuple[str, ...]] = []
+    for sheet in source.sheets:
+        rows.append((sheet.title, str(len(sheet.rows)), "회계상 명세"))
+        if sheet.title == "자산 취득·상각":
+            for row in sheet.rows:
+                rows.extend(
+                    (
+                        (row[0], row[2], row[-1]),
+                        ("취득원가 / 기표 상각비", row[6], row[12]),
+                        ("누계액 / 장부금액", row[15], row[16]),
+                    )
+                )
     for fact in source.vat_items:
         rows.extend(
             (
