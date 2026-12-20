@@ -1,5 +1,6 @@
 """전용 회사의 기표 원천부터 월말 상각과 독립 승인, 마감까지 검증한다."""
 
+from decimal import Decimal
 from uuid import uuid4
 
 from tests.integration.closing_steps import close_period, reviewer
@@ -97,6 +98,16 @@ def test_asset_month(isolated_document_client):
     assert send("/depreciation-runs", data, f"run-{index}").json() == run.json()
     assert send("/depreciation-runs", data, "different").status_code == 409
     assert report()["issues"] == ["DEPRECIATION_PENDING"]
+    tax = c.post(
+        "/tax/periods",
+        headers={**owner, "Idempotency-Key": "vat-period"},
+        json={"tax_type": "VAT", "period_start": "2026-01-01", "period_end": "2026-01-31"},
+    )
+    assert tax.status_code == 201, tax.text
+    base = "/tax/periods/" + tax.json()["id"] + "/preparation"
+    pending = c.get(base, headers=owner).json()
+    assert "DEPRECIATION_PENDING" in {c["code"] for c in pending["checks"]}
+    assert pending["sheets"][0]["rows"][0][12] == "미확인"
     url = "/journals/" + run.json()["lines"][0]["proposed_journal_id"]
     j = c.get(url, headers=writer).json()
     for actor, action in [
@@ -134,12 +145,12 @@ def test_asset_month(isolated_document_client):
             assert acq["id"] in exported.text and j["id"] in exported.text
         else:
             assert exported.content.startswith(b"PK" if fmt == "XLSX" else b"%PDF")
-    tax = c.post(
-        "/tax/periods",
-        headers={**owner, "Idempotency-Key": "vat-period"},
-        json={"tax_type": "VAT", "period_start": "2026-01-01", "period_end": "2026-01-31"},
-    )
-    assert tax.status_code == 201, tax.text
+    final_tax = c.get(base, headers=owner).json()
+    assert final_tax["source_digest"] != pending["source_digest"]
+    (row,) = final_tax["sheets"][0]["rows"]
+    assert row[7] == acq["id"] and row[13] == j["id"]
+    assert row[12] == "90.0000" and row[16] == "1110.0000" and row[17] == "일치"
+    assert Decimal(final_tax["purchase_supply"]) == 0
     link = "/tax/periods/" + tax.json()["id"] + "/asset-periods"
     assert c.get(link, headers=writer).status_code == 403
     assert c.get(link, headers=owner).json() == [
