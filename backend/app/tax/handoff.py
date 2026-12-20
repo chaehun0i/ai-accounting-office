@@ -2,7 +2,7 @@
 from hashlib import sha256
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.companies.application.service import require_company
 from app.contracts.access_errors import (
@@ -16,13 +16,14 @@ from app.reporting.center.render import render
 from app.storage.domain.contracts import ObjectStorage, StorageUnavailable
 from app.storage.infrastructure.models import StorageObjectModel
 from app.tax.asset_source import ASSET_READ
+from app.tax.book_source import BOOK_READ, BOOK_TYPES
 from app.tax.contracts import (
     PreparationAction,
     PreparationEvent,
     ToolTrace,
 )
+from app.tax.models import TaxDownloadModel, TaxPeriodModel, TaxToolTraceModel
 from app.tax.models import TaxPreparationEventModel as Event
-from app.tax.models import TaxToolTraceModel
 from app.tax.package import document
 from app.tax.payment_evidence import DETAIL_PERMISSIONS
 from app.tax.service import TaxService
@@ -38,8 +39,29 @@ class TaxHandoff:
     ) -> tuple[PreparationEvent, ...]:
         with self.tax.factory() as uow:
             require_company(uow, actor, company, "tax.read")
+            downloads = {
+                key: (count, last)
+                for key, count, last in uow.session.execute(
+                    select(
+                        TaxDownloadModel.package_id,
+                        func.count(),
+                        func.max(TaxDownloadModel.created_at),
+                    )
+                    .where(
+                        TaxDownloadModel.company_id == company, TaxDownloadModel.period_id == period
+                    )
+                    .group_by(TaxDownloadModel.package_id)
+                )
+            }
             return tuple(
-                PreparationEvent.model_validate(row)
+                PreparationEvent.model_validate(row).model_copy(
+                    update={
+                        "download_count": downloads[row.id][0],
+                        "last_download_at": downloads[row.id][1],
+                    }
+                    if row.id in downloads
+                    else {}
+                )
                 for row in uow.session.scalars(
                     select(Event)
                     .where(Event.company_id == company, Event.period_id == period)
@@ -141,9 +163,16 @@ class TaxHandoff:
                     source.payment_details_allowed = DETAIL_PERMISSIONS.issubset(access.permissions)
                     if not source.payment_details_allowed:
                         source.payment_proofs = ()
+                    if source.period.tax_type in BOOK_TYPES:
+                        for code in sorted(BOOK_READ | {"report.export"}):
+                            require_company(uow, actor, company, code)
                     if not ASSET_READ.issubset(access.permissions):
                         source.sheets = ()
-                    event.includes_assets = bool(source.sheets)
+                    if source.sheets:
+                        require_company(uow, actor, company, "report.export")
+                    event.includes_assets = any(
+                        sheet.title == "자산 취득·상각" for sheet in source.sheets
+                    )
                     event.includes_settlements = bool(source.payment_proofs)
                     content, mime, extension = render(
                         document(source, company, now, review, payload.format), payload.format
@@ -200,8 +229,14 @@ class TaxHandoff:
             event = uow.tax.get(Event, company, event_id)
             if event is None or event.storage_object_id is None:
                 raise ResourceNotFound()
+            period = uow.tax.get(TaxPeriodModel, company, event.period_id)
+            if not period:
+                raise ResourceNotFound()
+            if period.tax_type in BOOK_TYPES:
+                for code in sorted(BOOK_READ | {"report.download_history"}):
+                    require_company(uow, actor, company, code)
             if event.includes_assets:
-                for code in sorted(ASSET_READ):
+                for code in sorted(ASSET_READ | {"report.download_history"}):
                     require_company(uow, actor, company, code)
             if event.includes_settlements:
                 for permission in sorted(DETAIL_PERMISSIONS):
@@ -213,4 +248,15 @@ class TaxHandoff:
             # 현재 원천으로 다시 만들지 않고 생성 당시 파일의 길이와 해시를 대조한다.
             if len(data) != stored.size_bytes or sha256(data).hexdigest() != event.file_sha256:
                 raise StorageUnavailable()
+            uow.tax.add(
+                TaxDownloadModel(
+                    id=uuid4(),
+                    company_id=company,
+                    actor_id=actor.user_id,
+                    period_id=event.period_id,
+                    package_id=event.id,
+                    source_digest=event.source_digest,
+                    created_at=uow.now(),
+                )
+            )
             return data, stored.content_type, stored.original_filename
