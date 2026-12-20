@@ -7,7 +7,7 @@ import type { Company } from "@/features/companies/selection-state";
 import { ApiError } from "@/shared/api";
 import { FactForm, SetupForms, type Candidate } from "./source-forms";
 
-type TaxPeriod = { id: string; tax_type: "VAT" | "WITHHOLDING"; period_start: string; period_end: string };
+type TaxPeriod = { id: string; tax_type: "VAT" | "WITHHOLDING" | "INCOME" | "CORPORATE"; period_start: string; period_end: string };
 type Check = { guidance: string; code: string; severity: string; source_id: string | null };
 import { paymentValue, canReadSettlement, checkOrigin, requestProblem, scopeLabel, reviewRows, type Fact } from "./facts";
 type PaymentProof = {
@@ -26,8 +26,8 @@ type Preparation = {
   source_digest: string; status: string; package_source_valid: boolean; checks: Check[]; vat_items: Fact[]; withholding_items: Fact[];
   sales_supply: string; purchase_supply: string; purchase_tax: string; output_tax: string; deductible_input_tax: string; net_payments: string; withholding_tax: string; local_tax: string;
 };
-type TaxEvent = { includes_assets: boolean; includes_settlements: boolean; id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
-type Preview = { data: { source_digest: string; checks: Check[]; next_path: string; status: string } };
+type TaxEvent = { download_count: number; last_download_at: string | null; includes_assets: boolean; includes_settlements: boolean; id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
+type Preview = { data: { coverage: string[]; source_digest: string; checks: Check[]; next_path: string; status: string } };
 type Format = "CSV" | "PDF" | "XLSX";
 
 const explain = (error: unknown) => error instanceof ApiError ? error.message : "세무 검토자료를 처리하지 못했습니다.";
@@ -59,6 +59,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
   company: Company; period: TaxPeriod; agent: boolean; previewDigest?: string;
 }) {
   const companyId = company.id;
+  const book = period.tax_type === "INCOME" || period.tax_type === "CORPORATE";
   const canReview = company.permissions.includes("tax.treatment.approve");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [source, setSource] = useState<Preparation | null>(null);
@@ -86,7 +87,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
   const reviewed = history.some(event => !event.format && event.source_digest === source?.source_digest);
   // 인공지능이 미리 확인한 자료와 현재 원천이 다르면 다시 검증한 후에만 생성한다.
   const stale = agent && source && previewDigest !== source.source_digest;
-  const packageBlocked = !source?.package_source_valid || !!stale;
+  const packageBlocked = (book && (!source?.details_visible || !company.permissions.includes("report.export"))) || !source?.package_source_valid || !!stale;
 
   async function record(format: Format | null) {
     if (!source || busy) return;
@@ -126,6 +127,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       link.href = url;
       link.download = "tax_review_" + event.id + "." + event.format?.toLowerCase();
       link.click();
+      refresh(value => value + 1);
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
       setError(explain(error));
@@ -142,17 +144,19 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       {!agent && ["asset.read","ledger.read","period.read"].every(code=>company.permissions.includes(code)) &&
         <AssetLinks key={companyId+period.id} company={companyId} period={period.id}/>}
       <p>{source.status} · 원천 digest <code>{source.source_digest}</code></p>
+      {book ? <p>장부 기준 임시 검토자료입니다. 수익·비용은 기간 합계, 잔액은 기말 기준입니다. 과세소득이나 세액은 산출하지 않습니다.</p> : <>
       <p>{scopeLabel(source.vat_items.length + source.withholding_items.length, period.tax_type === "VAT")}</p>
       {source.status !== "NOT_STARTED" && (period.tax_type === "VAT"
         ? <p>매출 공급가액 {source.sales_supply} · 매출세액 {source.output_tax} · 매입 공급가액 {source.purchase_supply} · 매입세액 {source.purchase_tax} · 공제대상 매입세액 {source.deductible_input_tax}</p>
         : <p>순지급 {source.net_payments} · 원천세 {source.withholding_tax} · 지방세 {source.local_tax}</p>)}
+      </>}
       {source.sheets.map(sheet => <details key={sheet.title}>
         <summary>{sheet.title} · {sheet.rows.length}행</summary>
         <div style={{ overflowX: "auto" }}><table><thead><tr>{sheet.columns.map(col => <th key={col}>{col}</th>)}</tr></thead>
           <tbody>{sheet.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell || "—"}</td>)}</tr>)}</tbody></table></div>
       </details>)}
       {!source.details_visible && period.tax_type !== "WITHHOLDING" && <p>상세 조회 권한이 없어 검증 항목만 표시합니다.</p>}
-      <h3>기간 말 지급·수금 근거</h3>
+      {!book && <><h3>기간 말 지급·수금 근거</h3>
       {!source.payment_details_allowed ? <p>정산 상세 조회 권한이 필요합니다.</p>
         : !source.payment_proofs.length ? <p>직접 연결된 정산 근거가 없습니다. 거래가 0건이라는 의미는 아닙니다.</p>
         : <><p>직접 연결된 배분만 표시합니다. 여러 행에 반복되는 정산 총액과 잔액은 합산하지 마세요.</p>
@@ -166,6 +170,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
             <p>원거래 증빙 {p.origin_evidence_ids.join(", ") || "미확인"} · 정산 증빙 {p.evidence_ids.join(", ") || "미확인"}</p>
             <p>{p.issues.join(" · ")}</p>
           </details>)}</>}
+      </>}
       <h3>검토 항목</h3>
       <ul>{source.checks.map((check, index) => <li key={check.code + index}>
         {check.severity} · {check.code} · {check.guidance}
@@ -173,7 +178,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       </li>)}</ul>
       {company.permissions.includes("transaction.read") && <Link href="/transactions">거래 및 증빙 확인</Link>}
       {stale && <p role="alert">원천이 변경됐습니다. 세무자료 검증을 다시 요청하세요.</p>}
-      {!agent && company.permissions.includes("tax.treatment.propose") &&
+      {!book && <>{!agent && company.permissions.includes("tax.treatment.propose") &&
         <FactForm companyId={companyId} periodId={period.id} vat={period.tax_type === "VAT"}
           candidates={source.candidates} facts={[...source.vat_items, ...source.withholding_items]}
           saved={() => { setSource(null); refresh(value => value + 1); }} />}
@@ -188,13 +193,15 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
           </dl>
         </li>)}</ul>
       </details>
+      </>}
       <p>{reviewed ? "현재 원천의 검토가 기록됐습니다." : "세무 검토자 권한으로 현재 검토 항목 확인을 기록하세요."}</p>
-      {!reviewed && canReview && <button type="button" disabled={busy || !!stale} onClick={() => void record(null)}>검토 항목 확인 기록</button>}
+      {!reviewed && canReview && !source.details_visible && <p>검증 항목만 확인합니다. 권한이 없는 상세 금액과 파일은 검토 범위에서 제외됩니다.</p>}
+      {!reviewed && canReview && <button type="button" disabled={busy || !!stale || (book && !source.package_source_valid)} onClick={() => void record(null)}>검토 항목 확인 기록</button>}
       <p>검토 기록은 신고 승인이 아닙니다. 미비자료는 전달 체크리스트에서 확인하세요.</p>
       <label>형식 <select value={format} onChange={event => setFormat(event.target.value as Format)}>
         <option>XLSX</option><option>PDF</option><option>CSV</option>
       </select></label>
-      <p>{format === "XLSX" ? "요약·거래별 명세·전달 체크리스트 시트" :
+      <p>{book ? "장부 기준 · 시산표와 월별 검토 항목은 XLSX 또는 CSV, 요약은 PDF" : format === "XLSX" ? "요약·거래별 명세·전달 체크리스트 시트" :
         format === "CSV" ? "행 유형별 요약·상세·검증 자료" : "검토 요약·원천 근거·전달 체크리스트"}</p>
       <button type="button" disabled={busy || !reviewed || packageBlocked} onClick={() => void record(format)}>검토자료 생성</button>
     </>}
@@ -208,15 +215,20 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
     <ul>{history.map(event => <li key={event.id}>
       {event.created_at} · {event.format ?? "검토 기록"} · {event.id} · {event.actor_id} · {event.source_digest === source?.source_digest ? "현재 원천" : "이전 또는 미확인 원천"}
       {" · "}<code>{event.source_digest}</code>
-      {event.format && <><br />SHA-256 <code>{event.file_sha256}</code>{" "}
-        {event.includes_assets && !source?.details_visible ? "회계 상세 권한 필요" : event.includes_settlements && !canReadSettlement(company.permissions)
+      {event.format && <><br />다운로드 허용 {event.download_count}회 · 최근 {event.last_download_at ?? "기록 없음"}<br />SHA-256 <code>{event.file_sha256}</code>{" "}
+        {(book || event.includes_assets) && (!source?.details_visible || !company.permissions.includes("report.download_history")) ? "회계 상세 권한 필요" : event.includes_settlements && !canReadSettlement(company.permissions)
           ? "정산 상세 권한 필요"
           : <button type="button" onClick={() => void download(event)}>{event.includes_settlements ? "정산 포함 다운로드" : "다운로드"}</button>}</>}
     </li>)}</ul>
   </section>;
 }
 
-export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { company: Company; initialPeriod?: string; agent?: boolean }) {
+// 회사가 바뀌면 이전 요청, 파일 링크 및 AI 미리보기를 함께 폐기한다.
+export function TaxWorkspace(props: { company: Company; initialPeriod?: string; agent?: boolean }) {
+  return <CompanyTaxWorkspace key={props.company.id} {...props} />;
+}
+
+function CompanyTaxWorkspace({ company, initialPeriod = "", agent = false }: { company: Company; initialPeriod?: string; agent?: boolean }) {
   const [periods, setPeriods] = useState<TaxPeriod[] | null>(null);
   const [periodId, setPeriodId] = useState(initialPeriod);
   const [question, setQuestion] = useState("");
@@ -273,7 +285,7 @@ export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { c
     }}>
       <option value="">기간 선택</option>
       {periods?.map(period => <option key={period.id} value={period.id}>
-        {period.tax_type === "VAT" ? "부가세" : "원천세"} · {period.period_start} ~ {period.period_end}
+        {({VAT:"부가세", WITHHOLDING:"원천세", INCOME:"소득세 장부", CORPORATE:"법인세 장부"})[period.tax_type]} · {period.period_start} ~ {period.period_end}
       </option>)}
     </select></label>
     {agent && <form onSubmit={event => { event.preventDefault(); void validate(); }}>
@@ -286,7 +298,7 @@ export function TaxWorkspace({ company, initialPeriod = "", agent = false }: { c
         placeholder="선택 기간 부가세 자료 정리해 줘" /></label>
       <button disabled={!period || !question.trim()}>검증 요청</button>
     </form>}
-    {currentPreview && <><p>{currentPreview.data.status} · 검토 항목 {currentPreview.data.checks.filter(check => check.severity !== "PASS").length}건 · <Link href={currentPreview.data.next_path}>세무 검토 화면</Link></p>
+    {currentPreview && <><p>{currentPreview.data.status} · {currentPreview.data.coverage.join(" · ")} · 검토 항목 {currentPreview.data.checks.filter(check => check.severity !== "PASS").length}건 · <Link href={currentPreview.data.next_path}>세무 검토 화면</Link></p>
       <ul>{currentPreview.data.checks.filter(check => check.severity !== "PASS").map((check, i) =>
         <li key={i}>{check.code} · {check.guidance} {check.source_id}</li>)}</ul></>}
     {period && (!agent || currentPreview) && <PreparationPanel key={period.id + ":" + setupRevision}

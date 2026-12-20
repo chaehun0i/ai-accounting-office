@@ -83,7 +83,9 @@ export function SetupForms({ companyId, permissions, saved }: {
     {permissions.includes("tax.filing.calculate") &&
       <SourceForm companyId={companyId} path="/tax/periods" title="세무 기간 등록" saved={saved}>
         <label>자료 유형<select name="tax_type"><option value="VAT">부가세</option>
-          <option value="WITHHOLDING">원천세</option></select></label>
+          <option value="WITHHOLDING">원천세</option>
+          <option value="INCOME">소득세 장부 검토</option>
+          <option value="CORPORATE">법인세 장부 검토</option></select></label>
         <label>시작일<input name="period_start" type="date" required /></label>
         <label>종료일<input name="period_end" type="date" required /></label>
       </SourceForm>}
