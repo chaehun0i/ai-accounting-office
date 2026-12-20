@@ -132,6 +132,15 @@ class Withholding(WithholdingCreate, FactRead):
 
 # 같은 검증 코드를 화면, Agent 응답, 인계 명세에서 동일하게 설명한다.
 _GUIDANCE = {
+    "ASSET_SCOPE": "취득·정액법 상각만 포함합니다. 처분·손상 및 세무상 인정액은 미검증입니다.",
+    "ASSET_PERIOD": "완전한 회계 월과 일치하지 않는 범위는 자산 검증에서 제외합니다.",
+    "ASSET_SOURCE_REVERSED": "취득 또는 상각 전표와 역분개를 대조하세요.",
+    "ASSET_EVIDENCE": "취득 전표와 증빙을 확인하세요.",
+    "ASSET_GL_MISMATCH": "자산 원가와 상각누계액을 원장과 대조하세요.",
+    "DEPRECIATION_PENDING": "상각 전표가 기표되었는지 확인하세요.",
+    "DEPRECIATION_MISSING": "상각 실행 내역을 확인하세요.",
+    "ASSET_DUPLICATE": "취득 전표가 중복 연결되었습니다.",
+    "ASSET_EMPTY": "해당 기간 등록 자산 없음 · 전체 자산의 부재를 보장하지 않습니다.",
     "PAYMENT_LINK_UNKNOWN": "정산 연결 미확인 · 미결제 판정이 아닙니다.",
     "PAYMENT_OPEN": "기간 말까지 확정된 배분이 없습니다. 지급·수금 기록을 확인하세요.",
     "PAYMENT_PARTIAL": "기간 말 미결제 잔액을 확인하세요.",
@@ -216,7 +225,18 @@ class PaymentProof(Input):
     issues: tuple[str, ...]
 
 
+class Sheet(Input):
+    """조회 시에만 조립하는 회계 근거. 별도 금액 원장을 저장하지 않는다."""
+
+    title: str
+    columns: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+
+
 class Preparation(Input):
+    sheets: tuple[Sheet, ...] = ()
+    source_authors: tuple[UUID, ...] = Field(default=(), exclude=True)
+    details_visible: bool = False
     payment_proofs: tuple[PaymentProof, ...] = ()
     payment_details_allowed: bool = False
 
@@ -248,6 +268,7 @@ class PreparationAction(Input):
 
 
 class PreparationEvent(Input):
+    includes_assets: bool = False
     includes_settlements: bool = False
     id: UUID
     actor_id: UUID
