@@ -42,6 +42,7 @@ def detail(row: Vat | Withholding) -> tuple[str, ...]:
 def document(
     source: Preparation, company: UUID, generated_at: datetime, review: Event, format: str
 ) -> ReportDocument:
+    book = source.period.tax_type in ("INCOME", "CORPORATE")
     summary = (
         (
             ("매출 공급가액 / 세액", str(source.sales_supply), str(source.output_tax)),
@@ -120,7 +121,7 @@ def document(
             else "기간 말 직접 연결 · 정산 총액과 잔액은 반복 합산 금지"
         )
     )
-    metadata = (
+    metadata: tuple[tuple[str, str], ...] = (
         ("명세 버전", "2"),
         (
             "집계 범위",
@@ -163,6 +164,33 @@ def document(
     )
     profiles = tuple(("세무 프로필", str(profile), "") for profile in source.profile_ids)
     checks = tuple((c.code, str(c.source_id or ""), c.severity, c.guidance) for c in source.checks)
+    if book:
+        # 장부 검토에는 세액 열을 생성하지 않는다. 기간 흐름과 기말 잔액의 기준을 구분한다.
+        metadata = (
+            ("명세 버전", "장부 1"),
+            ("범위", "기표 원장 · 미마감 포함 시 임시 자료 · 과세소득 아님"),
+            *metadata[4:],
+        )
+        summary_rows = tuple(
+            (r[0], r[1], "장부 기준")
+            for sheet in source.sheets
+            if sheet.title == "장부 요약"
+            for r in sheet.rows
+        )
+        if format == "CSV":
+            return ReportDocument(
+                metadata,
+                ("행 유형", "원천", "항목", "값"),
+                (
+                    *(
+                        (sheet.title, row[0], label, value)
+                        for sheet in source.sheets
+                        for row in sheet.rows
+                        for label, value in zip(sheet.columns, row, strict=True)
+                    ),
+                    *(("검증", c[0], c[2], c[3]) for c in checks),
+                ),
+            )
     if format == "CSV":
         # 행 유형으로 명세와 집계를 분리한다. 모든 행은 같은 열 수를 가진다.
         blank = ("",) * len(columns)
@@ -207,7 +235,11 @@ def document(
             head,
             (*summary_rows, *profiles),
             (
-                ("부가세 거래" if vat else "원천세 지급", columns, details),
+                *(
+                    (("부가세 거래" if vat else "원천세 지급", columns, details),)
+                    if not book
+                    else ()
+                ),
                 *((("정산 근거", payment_columns, payment_rows),) if payment_rows else ()),
                 *((sheet.title, sheet.columns, sheet.rows) for sheet in source.sheets),
                 ("전달 체크리스트", ("검사", "원천 ID", "상태", "확인 사항"), checks),
