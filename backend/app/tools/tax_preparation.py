@@ -12,6 +12,8 @@ from app.tools.contracts import Input, PeriodInput, Result, ToolContext, ToolDef
 
 
 class TaxValidation(BaseModel):
+    tax_type: str
+    coverage: tuple[str, ...]
     status: str
     source_digest: str
     checks: tuple[Check, ...]
@@ -26,6 +28,8 @@ def definition(service: TaxService) -> ToolDefinition:
             as_of=date.today(),
             warnings=["세무사 검토자료 준비용입니다."],
             data=TaxValidation(
+                tax_type=source.period.tax_type,
+                coverage=tuple(s.title for s in source.sheets),
                 status=source.status,
                 source_digest=source.source_digest,
                 checks=source.checks,

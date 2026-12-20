@@ -97,27 +97,7 @@ def test_payment_scope(api_client, auth_service, db_engine):
 
     assert "PAYMENT_DRAFT" in current["payment_proofs"][0]["issues"]
     body = {"expected_digest": current["source_digest"]}
-    reviewer_email = "tax-reviewer@example.com"
-    invite = api_client.post(
-        f"/companies/{headers['X-Company-ID']}/invitations",
-        headers=headers,
-        json={"email": reviewer_email, "role_code": "TAX_REVIEWER"},
-    )
-    assert invite.status_code == 201, invite.text
-    registered = api_client.post(
-        "/auth/register",
-        json={"email": reviewer_email, "password": "StrongPassword!2026"},
-    )
-    assert registered.status_code == 201, registered.text
-    reviewer = {
-        "Authorization": f"Bearer {registered.json()['access_token']}",
-        "X-Company-ID": headers["X-Company-ID"],
-        "Idempotency-Key": "tax-review",
-    }
-    accepted = api_client.post(
-        f"/invitations/{invite.json()['invite_token']}/accept", headers=reviewer
-    )
-    assert accepted.status_code == 200, accepted.text
+    reviewer = invite_tax_reviewer(api_client, headers)
     assert api_client.get(base, headers=reviewer).json()["candidates"] == []
     assert api_client.post(events, headers=headers, json=body).status_code == 409
     reviewed = api_client.post(events, headers=reviewer, json=body)
@@ -194,3 +174,120 @@ def test_payment_scope(api_client, auth_service, db_engine):
     for value in ("정산 연결", "PAYMENT_PARTIAL", "60.0000"):
         assert escapePDF(value.encode("utf-16-be")).encode("latin1") in pages
     assert record["id"] in str(list(load_workbook(BytesIO(files["XLSX"][1]))["정산 근거"].values))
+
+    # 법인세 검토에서도 동일한 검토자와 AI 도구, 파일 저장소를 사용한다.
+    period = api_client.post(
+        "/tax/periods",
+        headers={**headers, "Idempotency-Key": str(uuid4())},
+        json={"tax_type": "CORPORATE", "period_start": "2026-01-01", "period_end": "2026-01-31"},
+    )
+    assert period.status_code == 201, period.text
+    period_id = period.json()["id"]
+    base = f"/tax/periods/{period_id}/preparation"
+    events = base + "/events"
+    current = api_client.get(base, headers=headers).json()
+    assert api_client.get(base, headers=reviewer).json()["sheets"] == []
+    links = next(s for s in current["sheets"] if s["title"] == "거래·세무 참조")
+    assert links["rows"][0][-1] == record["id"]
+    assert Decimal(dict(current["sheets"][0]["rows"])["장부 손익"]) == 110
+    preview = api_client.get(
+        "/agent/queries/tax-preparation", params={"period_id": period_id}, headers=headers
+    )
+    assert preview.json()["data"]["source_digest"] == current["source_digest"]
+    assert "계정별 시산표" in preview.json()["data"]["coverage"]
+    body = {"expected_digest": current["source_digest"]}
+
+    def send_book(actor, data):
+        return api_client.post(
+            events, headers={**actor, "Idempotency-Key": str(uuid4())}, json=data
+        )
+
+    assert send_book(headers, {**body, "format": "CSV"}).status_code == 409
+    assert send_book(reviewer, body).status_code == 201
+    assert send_book(reviewer, {**body, "format": "CSV"}).status_code == 403
+    for fmt in ("CSV", "PDF", "XLSX"):
+        generated = send_book(headers, {**body, "format": fmt})
+        assert generated.status_code == 201, generated.text
+        url = f"/tax/preparation/packages/{generated.json()['id']}/download"
+        assert api_client.get(url, headers=reviewer).status_code == 403
+        data = api_client.get(url, headers=headers).content
+        if fmt == "CSV":
+            assert "장부 손익".encode() in data and b"110.0000" in data
+        if fmt == "XLSX":
+            assert "계정별 시산표" in load_workbook(BytesIO(data)).sheetnames
+        if fmt == "PDF":
+            streams = re.findall(rb"\bstream\r?\n(.*?)endstream", data, re.S)
+            pages = b"".join(zlib.decompress(a85decode(st.strip(), adobe=True)) for st in streams)
+            assert escapePDF("장부 손익".encode("utf-16-be")).encode("latin1") in pages
+
+    history = api_client.get(events, headers=headers).json()
+    assert [item["download_count"] for item in history if item["format"]] == [1, 1, 1]
+
+
+def invite_tax_reviewer(api_client, headers):
+    reviewer_email = "tax-reviewer@example.com"
+    invite = api_client.post(
+        f"/companies/{headers['X-Company-ID']}/invitations",
+        headers=headers,
+        json={"email": reviewer_email, "role_code": "TAX_REVIEWER"},
+    )
+    assert invite.status_code == 201, invite.text
+    registered = api_client.post(
+        "/auth/register",
+        json={"email": reviewer_email, "password": "StrongPassword!2026"},
+    )
+    assert registered.status_code == 201, registered.text
+    reviewer = {
+        "Authorization": f"Bearer {registered.json()['access_token']}",
+        "X-Company-ID": headers["X-Company-ID"],
+        "Idempotency-Key": "tax-review",
+    }
+    accepted = api_client.post(
+        f"/invitations/{invite.json()['invite_token']}/accept", headers=reviewer
+    )
+    assert accepted.status_code == 200, accepted.text
+    return reviewer
+
+
+def test_income_profile_coverage(api_client, auth_service):
+    owner, writer, payload, accounts, cp, _ = finance_setup(api_client, auth_service)
+
+    def create(path, **data):
+        response = api_client.post(
+            path, headers={**owner, "Idempotency-Key": str(uuid4())}, json=data
+        )
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    create(
+        "/tax/profiles",
+        taxpayer_type="INDIVIDUAL_BUSINESS",
+        tax_regime="VAT_GENERAL",
+        effective_from="2026-01-01",
+        source="합성 개인사업자",
+    )
+
+    def period(start):
+        row = create("/tax/periods", tax_type="INCOME", period_start=start, period_end="2026-01-31")
+        return "/tax/periods/" + row["id"] + "/preparation"
+
+    route = period("2026-01-01")
+    assert not api_client.get(route, headers=owner).json()["package_source_valid"]
+    post_journal(
+        api_client,
+        owner,
+        writer,
+        payload,
+        [
+            {"account_id": accounts["매출채권"], "counterparty_id": cp, "debit_amount": "23.1234"},
+            {"account_id": accounts["매출"], "credit_amount": "23.1234"},
+        ],
+    )
+    source = api_client.get(route, headers=owner).json()
+    assert source["package_source_valid"]
+    assert dict(source["sheets"][0]["rows"])["장부 손익"] == "23.1234"
+    annual = create(
+        "/tax/periods", tax_type="INCOME", period_start="2025-01-01", period_end="2025-12-31"
+    )
+    invalid = api_client.get("/tax/periods/" + annual["id"] + "/preparation", headers=owner).json()
+    assert "BOOK_PROFILE" in {check["code"] for check in invalid["checks"]}

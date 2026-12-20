@@ -42,7 +42,7 @@ class Profile(ProfileCreate):
 
 
 class PeriodCreate(Input):
-    tax_type: Literal["VAT", "WITHHOLDING"]
+    tax_type: Literal["VAT", "WITHHOLDING", "INCOME", "CORPORATE"]
     period_start: date
     period_end: date
 
@@ -132,6 +132,16 @@ class Withholding(WithholdingCreate, FactRead):
 
 # 같은 검증 코드를 화면, Agent 응답, 인계 명세에서 동일하게 설명한다.
 _GUIDANCE = {
+    "BOOK_STALE": "원거래가 변경된 세무 사실을 다시 검토하세요.",
+    "BOOK_NO_LINK": "기표 거래에 직접 연결된 기간 내 세무 사실을 확인하지 못했습니다.",
+    "BOOK_LIMIT": "장부 검토 전용입니다. 신고·세무조정·처분 및 세액 판정은 제외합니다.",
+    "BOOK_PROFILE": "기간 전체의 사업자 유형과 프로필 유효일을 확인하세요.",
+    "BOOK_EMPTY": "조회 가능한 기표 원천이 없습니다. 영 잔액으로 간주하지 않습니다.",
+    "BOOK_INVALID": "전표 상태와 원장을 다시 확인하세요.",
+    "BOOK_EVIDENCE": "증빙 미연결 전표를 기표 근거에서 확인하세요.",
+    "BOOK_GAP": "누락 월 또는 부분 기간입니다. 연간 확정 자료로 사용할 수 없습니다.",
+    "BOOK_STATEMENT": "현행 마감 차수의 제표 누락 또는 분류 기준 변경을 확인하세요.",
+    "BOOK_PROVISIONAL": "미마감·재개 또는 부분 월을 포함한 임시 검토자료입니다.",
     "ASSET_SCOPE": "취득·정액법 상각만 포함합니다. 처분·손상 및 세무상 인정액은 미검증입니다.",
     "ASSET_PERIOD": "완전한 회계 월과 일치하지 않는 범위는 자산 검증에서 제외합니다.",
     "ASSET_SOURCE_REVERSED": "취득 또는 상각 전표와 역분개를 대조하세요.",
@@ -244,15 +254,15 @@ class Preparation(Input):
     profile_ids: tuple[UUID, ...]
     vat_items: tuple[Vat, ...]
     withholding_items: tuple[Withholding, ...]
-    sales_supply: Decimal
-    purchase_supply: Decimal
-    purchase_tax: Decimal
-    output_tax: Decimal
-    deductible_input_tax: Decimal
-    vat_balance: Decimal
-    withholding_tax: Decimal
-    local_tax: Decimal
-    net_payments: Decimal
+    sales_supply: Decimal | None
+    purchase_supply: Decimal | None
+    purchase_tax: Decimal | None
+    output_tax: Decimal | None
+    deductible_input_tax: Decimal | None
+    vat_balance: Decimal | None
+    withholding_tax: Decimal | None
+    local_tax: Decimal | None
+    net_payments: Decimal | None
     source_digest: str
     checks: tuple[Check, ...]
     status: Literal["NOT_STARTED", "NEEDS_REVIEW"]
@@ -268,6 +278,8 @@ class PreparationAction(Input):
 
 
 class PreparationEvent(Input):
+    download_count: int = 0
+    last_download_at: datetime | None = None
     includes_assets: bool = False
     includes_settlements: bool = False
     id: UUID

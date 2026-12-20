@@ -156,3 +156,52 @@ def test_asset_month(isolated_document_client):
     assert c.get(link, headers=owner).json() == [
         {"id": period, "status": "CLOSED", "end_date": "2026-01-31"}
     ]
+
+    # 동일 취득·상각 전표를 장부 검토 시산표와 대조한다.
+    def create(url, data):
+        res = c.post(url, headers={**owner, "Idempotency-Key": str(uuid4())}, json=data)
+        assert res.status_code == 201, res.text
+        return res.json()
+
+    create(
+        "/tax/profiles",
+        dict(
+            taxpayer_type="CORPORATION",
+            tax_regime="VAT_GENERAL",
+            effective_from="2026-01-01",
+            source="합성 검증",
+        ),
+    )
+    for kind in ("INCOME", "CORPORATE"):
+        book = create(
+            "/tax/periods", dict(tax_type=kind, period_start="2026-01-01", period_end="2026-02-28")
+        )
+        route = f"/tax/periods/{book['id']}/preparation"
+        response = c.get(route, headers=owner)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["package_source_valid"] == (kind == "CORPORATE")
+        assert result["net_payments"] is None
+        assert "BOOK_PROVISIONAL" in {check["code"] for check in result["checks"]}
+        sheets = {s["title"]: s["rows"] for s in result["sheets"]}
+        assert Decimal(dict(sheets["장부 요약"])["장부 손익"]) == -90
+        assert sheets["자산 취득·상각"][0] == row
+        assert sheets["자산 취득·상각"][-1][16] == "1110.0000"
+        assert c.get(route, headers=writer).status_code == 403
+
+    # 장부 명세가 들어간 실제 파일에 취득 및 상각 근거가 존재하는지 확인한다.
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from tests.integration.test_tax_payment_evidence import invite_tax_reviewer
+
+    checker = invite_tax_reviewer(c, owner)
+    body = {"expected_digest": result["source_digest"]}
+    checked = c.post(route + "/events", headers=checker, json=body)
+    assert checked.status_code == 201, checked.text
+    package = create(route + "/events", {**body, "format": "XLSX"})
+    download = "/tax/preparation/packages/" + package["id"] + "/download"
+    assert c.get(download, headers=checker).status_code == 403
+    book_file = load_workbook(BytesIO(c.get(download, headers=owner).content))
+    assert list(book_file["자산 취득·상각"].values)[1][13] == j["id"]

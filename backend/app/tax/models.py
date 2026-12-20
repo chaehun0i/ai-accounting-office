@@ -57,7 +57,7 @@ class TaxPeriodModel(UUIDPrimaryKey, Base):
     __table_args__ = (
         UniqueConstraint("company_id", "id"),
         UniqueConstraint("company_id", "tax_type", "period_start", "period_end"),
-        CheckConstraint("tax_type IN ('VAT','WITHHOLDING')", name="type"),
+        CheckConstraint("tax_type IN ('VAT','WITHHOLDING','INCOME','CORPORATE')", name="type"),
         CheckConstraint("period_start <= period_end", name="dates"),
     )
 
@@ -274,5 +274,27 @@ class TaxPreparationEventModel(UUIDPrimaryKey, Base):
             "(format IS NOT NULL AND format IN ('CSV', 'XLSX', 'PDF') "
             "AND storage_object_id IS NOT NULL AND file_sha256 IS NOT NULL)",
             name="package_fields",
+        ),
+    )
+
+
+class TaxDownloadModel(UUIDPrimaryKey, Base):
+    """권한과 파일 해시를 확인하고 반환을 허용한 시점의 기록이다."""
+
+    __tablename__ = "tax_package_downloads"
+    company_id: Mapped[UUID]
+    period_id: Mapped[UUID]
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    package_id: Mapped[UUID] = mapped_column(index=True)
+    source_digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["company_id", "period_id", "source_digest", "package_id"],
+            [
+                "tax_preparation_events." + key
+                for key in ("company_id", "period_id", "source_digest", "id")
+            ],
+            ondelete="RESTRICT",
         ),
     )
