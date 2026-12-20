@@ -15,6 +15,7 @@ from app.identity.users.domain.entities import Principal
 from app.reporting.center.render import render
 from app.storage.domain.contracts import ObjectStorage, StorageUnavailable
 from app.storage.infrastructure.models import StorageObjectModel
+from app.tax.asset_source import ASSET_READ
 from app.tax.contracts import (
     PreparationAction,
     PreparationEvent,
@@ -103,6 +104,8 @@ class TaxHandoff:
                 if source.source_digest != payload.expected_digest:
                     raise StateConflict()
                 # 출력 형식이 없으면 독립 검토 요청이다. 원천 작성자의 자기 검토는 차단한다.
+                if payload.format is None and actor.user_id in source.source_authors:
+                    raise StateConflict()
                 if payload.format is None and any(
                     fact.created_by == actor.user_id
                     for fact in (*source.vat_items, *source.withholding_items)
@@ -138,6 +141,9 @@ class TaxHandoff:
                     source.payment_details_allowed = DETAIL_PERMISSIONS.issubset(access.permissions)
                     if not source.payment_details_allowed:
                         source.payment_proofs = ()
+                    if not ASSET_READ.issubset(access.permissions):
+                        source.sheets = ()
+                    event.includes_assets = bool(source.sheets)
                     event.includes_settlements = bool(source.payment_proofs)
                     content, mime, extension = render(
                         document(source, company, now, review, payload.format), payload.format
@@ -194,6 +200,9 @@ class TaxHandoff:
             event = uow.tax.get(Event, company, event_id)
             if event is None or event.storage_object_id is None:
                 raise ResourceNotFound()
+            if event.includes_assets:
+                for code in sorted(ASSET_READ):
+                    require_company(uow, actor, company, code)
             if event.includes_settlements:
                 for permission in sorted(DETAIL_PERMISSIONS):
                     require_company(uow, actor, company, permission)
