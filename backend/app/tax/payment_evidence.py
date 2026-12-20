@@ -112,7 +112,7 @@ def _proof(
     )
 
 
-def _linked(
+def linked_payments(
     session: Session, company: UUID, cutoff: date, fact: Vat | Withholding, tx: Transaction
 ) -> list[PaymentProof]:
     kind: Literal["AR", "AP"] = (
@@ -216,7 +216,7 @@ def connect_payments(
     )
     for fact in facts:
         tx = by_id.get(fact.transaction_id)
-        linked = _linked(session, company, result.period.period_end, fact, tx) if tx else []
+        linked = linked_payments(session, company, result.period.period_end, fact, tx) if tx else []
         codes = (
             sorted({c for p in linked for c in p.issues}) if linked else ["PAYMENT_LINK_UNKNOWN"]
         )

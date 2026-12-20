@@ -15,6 +15,7 @@ from app.contracts.access_errors import (
 from app.core.digests import digest
 from app.identity.users.domain.entities import Principal
 from app.tax.asset_source import ASSET_READ, attach_assets
+from app.tax.book_source import BOOK_READ, BOOK_TYPES, prepare_book
 from app.tax.contracts import (
     Period,
     PeriodCreate,
@@ -265,9 +266,14 @@ class TaxService:
     def validate_for_agent(self, actor: Principal, company: UUID, period_id: UUID) -> Preparation:
         """검증한 원천의 해시와 요청자를 도구 실행 이력에 남긴다. 사람의 승인을 대신하지 않는다."""
         with self.factory() as uow:
-            require_company(uow, actor, company, "tax.read")
+            access = require_company(uow, actor, company, "tax.read")
             uow.tax.lock(company)
             source = self.preparation_in(uow, company, period_id)
+            required = BOOK_READ if source.period.tax_type in BOOK_TYPES else ASSET_READ
+            if not required.issubset(access.permissions):
+                source.sheets = ()
+            if not DETAIL_PERMISSIONS.issubset(access.permissions):
+                source.payment_proofs = ()
             uow.tax.add(
                 TaxToolTraceModel(
                     id=uuid4(),
@@ -358,7 +364,8 @@ class TaxService:
                 include_transactions="transaction.read" in access.permissions,
             )
 
-            prepared.details_visible = ASSET_READ.issubset(access.permissions)
+            required = BOOK_READ if prepared.period.tax_type in BOOK_TYPES else ASSET_READ
+            prepared.details_visible = required.issubset(access.permissions)
             if not prepared.details_visible:
                 prepared.sheets = ()
             prepared.payment_details_allowed = DETAIL_PERMISSIONS.issubset(access.permissions)
@@ -373,6 +380,10 @@ class TaxService:
         period = uow.tax.get(TaxPeriodModel, company, period_id)
         if period is None:
             raise ResourceNotFound()
+        if period.tax_type in BOOK_TYPES:
+            return prepare_book(
+                uow.session, company, Period.model_validate(period), uow.tax.profiles(company)
+            )
         vat, withholding = uow.tax.facts(company)
         transactions = uow.tax.transactions(company, period.period_start, period.period_end)
         result = prepare(
