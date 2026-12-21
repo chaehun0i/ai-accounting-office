@@ -39,6 +39,7 @@ from app.tax.models import (
     WithholdingModel,
 )
 from app.tax.payment_evidence import DETAIL_PERMISSIONS, connect_payments
+from app.tax.reconciliation_source import attach_reconciliation, restrict_reconciliation
 from app.tax.rules import prepare, source_digest
 from app.tax.unit_of_work import TaxUnitOfWork
 
@@ -270,8 +271,8 @@ class TaxService:
             uow.tax.lock(company)
             source = self.preparation_in(uow, company, period_id)
             required = BOOK_READ if source.period.tax_type in BOOK_TYPES else ASSET_READ
-            if not required.issubset(access.permissions):
-                source.sheets = ()
+            source.details_visible = required.issubset(access.permissions)
+            restrict_reconciliation(source, access.permissions)
             if not DETAIL_PERMISSIONS.issubset(access.permissions):
                 source.payment_proofs = ()
             uow.tax.add(
@@ -366,8 +367,7 @@ class TaxService:
 
             required = BOOK_READ if prepared.period.tax_type in BOOK_TYPES else ASSET_READ
             prepared.details_visible = required.issubset(access.permissions)
-            if not prepared.details_visible:
-                prepared.sheets = ()
+            restrict_reconciliation(prepared, access.permissions)
             prepared.payment_details_allowed = DETAIL_PERMISSIONS.issubset(access.permissions)
             if not prepared.payment_details_allowed:
                 prepared.payment_proofs = ()
@@ -381,9 +381,11 @@ class TaxService:
         if period is None:
             raise ResourceNotFound()
         if period.tax_type in BOOK_TYPES:
-            return prepare_book(
+            book = prepare_book(
                 uow.session, company, Period.model_validate(period), uow.tax.profiles(company)
             )
+            attach_reconciliation(uow.session, company, book)
+            return book
         vat, withholding = uow.tax.facts(company)
         transactions = uow.tax.transactions(company, period.period_start, period.period_end)
         result = prepare(
@@ -395,6 +397,7 @@ class TaxService:
         )
         attach_assets(uow.session, company, result)
         connect_payments(uow.session, company, result, transactions)
+        attach_reconciliation(uow.session, company, result)
         if include_transactions:
             result.candidates = tuple(
                 TransactionSource.model_validate(row)
