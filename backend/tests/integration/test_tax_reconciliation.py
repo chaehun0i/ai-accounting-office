@@ -5,14 +5,17 @@ from io import BytesIO
 from uuid import uuid4
 
 from openpyxl import load_workbook
+from sqlalchemy import text
 
+from app.core.digests import digest
+from app.tax import handoff
 from app.tools.tax_preparation import definition
 from tests.integration.test_agent_reporting_tools import runtime_for
 from tests.integration.test_bank_reconciliation import command, prepare_bank, target
 from tests.integration.test_tax_payment_evidence import invite_tax_reviewer
 
 
-def test_tax_reconciliation(api_client, auth_service, db_engine):
+def test_tax_reconciliation(api_client, auth_service, db_engine, monkeypatch):
     owner, writer, payload = prepare_bank(api_client, auth_service)
     transaction = target(api_client, writer)
     key = str(uuid4())
@@ -127,8 +130,29 @@ def test_tax_reconciliation(api_client, auth_service, db_engine):
     body = dict(expected_digest=final["source_digest"])
     assert command(api_client, owner, events, {**body, "format": "CSV"}).status_code == 409
     assert command(api_client, reviewer, events, body).status_code == 201
+    # 별도 연결에서 같은 회사의 대사 변경만 직렬화되는지 실제 잠금으로 확인한다.
+    render = handoff.render
+
+    def guarded_render(document, fmt):
+        with db_engine.connect() as other:
+            for company, available in ((owner["X-Company-ID"], False), (uuid4(), True)):
+                lock_key = int.from_bytes(
+                    bytes.fromhex(digest(["bank-reconciliation", str(company)]))[:8], signed=True
+                )
+                assert (
+                    other.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": lock_key})
+                    is available
+                )
+        return render(document, fmt)
+
+    monkeypatch.setattr(handoff, "render", guarded_render)
     for fmt in ("CSV", "PDF", "XLSX"):
-        event = create(events, **body, format=fmt)
+        retry_key = str(uuid4())
+        request = {**body, "format": fmt}
+        first = command(api_client, owner, events, request, retry_key)
+        assert first.status_code == 201, first.text
+        event = first.json()
+        assert command(api_client, owner, events, request, retry_key).json()["id"] == event["id"]
         assert event["includes_reconciliation"]
         url = f"/tax/preparation/packages/{event['id']}/download"
         assert api_client.get(url, headers=reviewer).status_code == 403

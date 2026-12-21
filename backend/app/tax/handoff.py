@@ -122,6 +122,8 @@ class TaxHandoff:
                     if old.fingerprint != fingerprint:
                         raise StateConflict()
                     return PreparationEvent.model_validate(old)
+                # 검토·생성 이력이 저장될 때까지 같은 회사의 대사 확정·해제를 막는다.
+                uow.banking.lock(company)
                 source = self.tax.preparation_in(uow, company, period)
                 # 검토 후 원천이 바뀌면 같은 기간이라도 이전 검토를 새 자료에 적용할 수 없다.
                 if source.source_digest != payload.expected_digest:
