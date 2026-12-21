@@ -132,6 +132,14 @@ class Withholding(WithholdingCreate, FactRead):
 
 # 같은 검증 코드를 화면, Agent 응답, 인계 명세에서 동일하게 설명한다.
 _GUIDANCE = {
+    "BANK_UNAVAILABLE": "기간 내 등록 은행 원천 미확인 · 거래 0건을 뜻하지 않습니다.",
+    "CARD_UNAVAILABLE": "기간 내 등록 카드 원천 미확인 · 거래 0건을 뜻하지 않습니다.",
+    "FINANCE_SCOPE": "현재 대사 근거입니다. 세무 귀속·공제 및 전체 자료 여부는 별도 확인하세요.",
+    "FINANCE_OPEN": "미대사 또는 부분 대사 원천의 잔액을 확인하세요.",
+    "FINANCE_PENDING": "대사 초안은 확정 합계에 포함하지 않습니다.",
+    "FINANCE_RELEASED": "해제된 대사의 후속 처리와 재연결 여부를 확인하세요.",
+    "FINANCE_STATUS": "승인·취소·환불·역거래 원천을 원거래와 대조하세요.",
+    "FINANCE_CONFLICT": "원천 금액과 확정 배분액이 일치하지 않습니다. 대사를 확인하세요.",
     "BOOK_STALE": "원거래가 변경된 세무 사실을 다시 검토하세요.",
     "BOOK_NO_LINK": "기표 거래에 직접 연결된 기간 내 세무 사실을 확인하지 못했습니다.",
     "BOOK_LIMIT": "장부 검토 전용입니다. 신고·세무조정·처분 및 세액 판정은 제외합니다.",
@@ -244,6 +252,7 @@ class Sheet(Input):
 
 
 class Preparation(Input):
+    reconciliation_visible: bool = False
     sheets: tuple[Sheet, ...] = ()
     source_authors: tuple[UUID, ...] = Field(default=(), exclude=True)
     details_visible: bool = False
@@ -280,6 +289,7 @@ class PreparationAction(Input):
 class PreparationEvent(Input):
     download_count: int = 0
     last_download_at: datetime | None = None
+    includes_reconciliation: bool = False
     includes_assets: bool = False
     includes_settlements: bool = False
     id: UUID

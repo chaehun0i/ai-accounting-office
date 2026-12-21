@@ -241,6 +241,7 @@ class TaxToolTraceModel(UUIDPrimaryKey, Base):
 class TaxPreparationEventModel(UUIDPrimaryKey, Base):
     __tablename__ = "tax_preparation_events"
     # 과거 파일의 권한을 현재 원천이나 파일명에서 추측하지 않는다.
+    includes_reconciliation: Mapped[bool] = mapped_column(server_default="false")
     includes_assets: Mapped[bool] = mapped_column(server_default="false")
     includes_settlements: Mapped[bool] = mapped_column(server_default="false")
 
