@@ -57,7 +57,7 @@ export function requestProblem(
   now = new Date(),
 ): string | null {
   const q = text.replace(/\s+/g, "");
-  if (/신고|납부|제출|승인|과세표준|세액|세무조정|홈택스|손금|공제판정/.test(q)) {
+  if (/신고|납부|제출|승인|과세표준|세액|세무조정|홈택스|이체|대사확정|대사해제|자동배분|손금|공제판정/.test(q)) {
     return "회계·세무 검토자료 조회만 지원합니다. 신고·납부·승인은 실행하지 않습니다.";
   }
   const income = /소득세/.test(q);
@@ -71,7 +71,7 @@ export function requestProblem(
   const vat = /부가세|부가가치세|VAT|매입|매출/i.test(q);
   const withholding = /원천세|지급자료/.test(q);
   if ((vat && period.tax_type !== "VAT") || (withholding && period.tax_type !== "WITHHOLDING") ||
-      (!vat && !withholding && !asset && !income && !corporate && !/세무|검토자료|손익|세무사/.test(q))) {
+      (!vat && !withholding && !/(은행|카드).*대사/.test(q) && !asset && !income && !corporate && !/세무|검토자료|손익|세무사/.test(q))) {
     return "선택한 기간의 세무 유형에 맞는 검토자료 요청을 입력하세요.";
   }
   const relative = q.match(/지난달|이번분기|올해/g) ?? [];
@@ -104,4 +104,17 @@ export function paymentValue(value: string | null) {
 
 export function canReadSettlement(permissions: readonly string[]) {
   return ["receivable.read", "payable.read", "journal.read", "evidence.read"].every(code => permissions.includes(code));
+}
+
+// 서버가 실제로 내보내는 명세에 맞춰 권한 부족과 원천 검증 실패를 구분한다.
+export function packageAccessProblem(
+  book: boolean,
+  source: { details_visible: boolean; sheets: readonly unknown[] },
+  permissions: readonly string[],
+): string | null {
+  if (book && !source.details_visible) return "장부 상세 조회 권한이 필요합니다.";
+  if ((book || source.sheets.length > 0) && !permissions.includes("report.export")) {
+    return "상세 명세가 포함된 자료는 보고서 내보내기 권한이 필요합니다.";
+  }
+  return null;
 }

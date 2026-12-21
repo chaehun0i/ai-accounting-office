@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { paymentValue, canReadSettlement, reviewRows, requestProblem, checkOrigin, scopeLabel } from "../src/features/tax-preparation/facts.ts";
+import { packageAccessProblem, paymentValue, canReadSettlement, reviewRows, requestProblem, checkOrigin, scopeLabel } from "../src/features/tax-preparation/facts.ts";
 
 const source = {
   id: "fact", revision: 2, transaction_id: "source", transaction_version: 1,
@@ -46,6 +46,8 @@ test("서울 기준 연도 경계에서 지난달과 이번 분기를 대조하�
   const now = new Date("2026-12-31T15:00:00Z");
   const vat = {tax_type: "VAT", period_start: "2027-01-01", period_end: "2027-03-31"} as const;
   const payment = {tax_type: "WITHHOLDING", period_start: "2026-12-01", period_end: "2026-12-31"} as const;
+  assert.equal(requestProblem("이번 분기 은행·카드 미대사 확인", vat, now), null);
+  assert.ok(requestProblem("은행 대사 확정", vat, now));
   assert.equal(requestProblem("이번 분기 부가세 자료 준비", vat, now), null);
   assert.equal(requestProblem("지난달 원천세 지급자료와 미비 증빙", payment, now), null);
   assert.equal(requestProblem("매입 거래 중 증빙 누락 확인", vat, now), null);
@@ -72,4 +74,14 @@ test("장부와 자산 요청은 선택한 세무 유형 및 서울 기준 기�
   assert.ok(requestProblem("법인세 세액 계산", book, now));
   assert.ok(requestProblem("올해 법인세 자료", {...book,period_end:"2027-01-31"}, now));
   assert.equal(requestProblem("이번 분기 고정자산 자료", {...book,tax_type:"VAT",period_end:"2027-03-31"}, now),null);
+});
+
+test("상세 명세가 있으면 내보내기 권한을 요구하고 일반 요약은 유지한다", () => {
+  const summary = { details_visible: false, sheets: [] };
+  const bank = { ...summary, sheets: [{ title: "은행·카드 원천" }] };
+  assert.equal(packageAccessProblem(false, summary, []), null);
+  assert.ok(packageAccessProblem(false, bank, []));
+  assert.equal(packageAccessProblem(false, bank, ["report.export"]), null);
+  assert.ok(packageAccessProblem(true, summary, ["report.export"]));
+  assert.ok(packageAccessProblem(true, { ...summary, details_visible: true }, []));
 });

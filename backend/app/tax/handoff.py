@@ -26,6 +26,7 @@ from app.tax.models import TaxDownloadModel, TaxPeriodModel, TaxToolTraceModel
 from app.tax.models import TaxPreparationEventModel as Event
 from app.tax.package import document
 from app.tax.payment_evidence import DETAIL_PERMISSIONS
+from app.tax.reconciliation_source import READ_SCOPE, SOURCE, restrict_reconciliation
 from app.tax.service import TaxService
 
 
@@ -121,6 +122,8 @@ class TaxHandoff:
                     if old.fingerprint != fingerprint:
                         raise StateConflict()
                     return PreparationEvent.model_validate(old)
+                # 검토·생성 이력이 저장될 때까지 같은 회사의 대사 확정·해제를 막는다.
+                uow.banking.lock(company)
                 source = self.tax.preparation_in(uow, company, period)
                 # 검토 후 원천이 바뀌면 같은 기간이라도 이전 검토를 새 자료에 적용할 수 없다.
                 if source.source_digest != payload.expected_digest:
@@ -166,8 +169,9 @@ class TaxHandoff:
                     if source.period.tax_type in BOOK_TYPES:
                         for code in sorted(BOOK_READ | {"report.export"}):
                             require_company(uow, actor, company, code)
-                    if not ASSET_READ.issubset(access.permissions):
-                        source.sheets = ()
+                    source.details_visible = ASSET_READ.issubset(access.permissions)
+                    restrict_reconciliation(source, access.permissions)
+                    event.includes_reconciliation = any(s.title == SOURCE for s in source.sheets)
                     if source.sheets:
                         require_company(uow, actor, company, "report.export")
                     event.includes_assets = any(
@@ -175,7 +179,10 @@ class TaxHandoff:
                     )
                     event.includes_settlements = bool(source.payment_proofs)
                     content, mime, extension = render(
-                        document(source, company, now, review, payload.format), payload.format
+                        document(
+                            source, company, now, review, payload.format, creator=actor.user_id
+                        ),
+                        payload.format,
                     )
                     if (
                         self.tax.preparation_in(uow, company, period).source_digest
@@ -234,6 +241,9 @@ class TaxHandoff:
                 raise ResourceNotFound()
             if period.tax_type in BOOK_TYPES:
                 for code in sorted(BOOK_READ | {"report.download_history"}):
+                    require_company(uow, actor, company, code)
+            if event.includes_reconciliation:
+                for code in sorted(READ_SCOPE | {"report.download_history"}):
                     require_company(uow, actor, company, code)
             if event.includes_assets:
                 for code in sorted(ASSET_READ | {"report.download_history"}):

@@ -9,7 +9,7 @@ import { FactForm, SetupForms, type Candidate } from "./source-forms";
 
 type TaxPeriod = { id: string; tax_type: "VAT" | "WITHHOLDING" | "INCOME" | "CORPORATE"; period_start: string; period_end: string };
 type Check = { guidance: string; code: string; severity: string; source_id: string | null };
-import { paymentValue, canReadSettlement, checkOrigin, requestProblem, scopeLabel, reviewRows, type Fact } from "./facts";
+import { packageAccessProblem, paymentValue, canReadSettlement, checkOrigin, requestProblem, scopeLabel, reviewRows, type Fact } from "./facts";
 type PaymentProof = {
   fact_id: string; kind: "AR" | "AP"; status: string; counterparty_id: string | null;
   origin_id: string | null; origin_date: string | null; origin_amount: string | null;
@@ -19,6 +19,7 @@ type PaymentProof = {
   evidence_ids: string[]; origin_evidence_ids: string[]; issues: string[];
 };
 type Preparation = {
+  reconciliation_visible: boolean;
   sheets: {title:string; columns:string[]; rows:string[][]}[];
   details_visible:boolean;
   payment_details_allowed: boolean; payment_proofs: PaymentProof[];
@@ -26,7 +27,7 @@ type Preparation = {
   source_digest: string; status: string; package_source_valid: boolean; checks: Check[]; vat_items: Fact[]; withholding_items: Fact[];
   sales_supply: string; purchase_supply: string; purchase_tax: string; output_tax: string; deductible_input_tax: string; net_payments: string; withholding_tax: string; local_tax: string;
 };
-type TaxEvent = { download_count: number; last_download_at: string | null; includes_assets: boolean; includes_settlements: boolean; id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
+type TaxEvent = { includes_reconciliation: boolean; download_count: number; last_download_at: string | null; includes_assets: boolean; includes_settlements: boolean; id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
 type Preview = { data: { coverage: string[]; source_digest: string; checks: Check[]; next_path: string; status: string } };
 type Format = "CSV" | "PDF" | "XLSX";
 
@@ -87,7 +88,8 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
   const reviewed = history.some(event => !event.format && event.source_digest === source?.source_digest);
   // 인공지능이 미리 확인한 자료와 현재 원천이 다르면 다시 검증한 후에만 생성한다.
   const stale = agent && source && previewDigest !== source.source_digest;
-  const packageBlocked = (book && (!source?.details_visible || !company.permissions.includes("report.export"))) || !source?.package_source_valid || !!stale;
+  const accessProblem = source && packageAccessProblem(book, source, company.permissions);
+  const packageBlocked = !!accessProblem || !source?.package_source_valid || !!stale;
 
   async function record(format: Format | null) {
     if (!source || busy) return;
@@ -150,6 +152,12 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
         ? <p>매출 공급가액 {source.sales_supply} · 매출세액 {source.output_tax} · 매입 공급가액 {source.purchase_supply} · 매입세액 {source.purchase_tax} · 공제대상 매입세액 {source.deductible_input_tax}</p>
         : <p>순지급 {source.net_payments} · 원천세 {source.withholding_tax} · 지방세 {source.local_tax}</p>)}
       </>}
+      <h3>은행·카드 대사</h3>
+      {source.reconciliation_visible ? <>
+        <p>거래일 기준 현재 상태입니다. 대사 초안과 해제 내역은 확정액에 포함하지 않습니다. 세무 금액과 합산하지 마세요.</p>
+        <Link href="/bank-reconciliation">은행 대사 확인</Link>{" · "}
+        <Link href="/card-reconciliation">카드 대사 확인</Link>
+      </> : <p>은행·카드 상세 조회 권한이 없어 검증 안내만 표시합니다.</p>}
       {source.sheets.map(sheet => <details key={sheet.title}>
         <summary>{sheet.title} · {sheet.rows.length}행</summary>
         <div style={{ overflowX: "auto" }}><table><thead><tr>{sheet.columns.map(col => <th key={col}>{col}</th>)}</tr></thead>
@@ -203,6 +211,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       </select></label>
       <p>{book ? "장부 기준 · 시산표와 월별 검토 항목은 XLSX 또는 CSV, 요약은 PDF" : format === "XLSX" ? "요약·거래별 명세·전달 체크리스트 시트" :
         format === "CSV" ? "행 유형별 요약·상세·검증 자료" : "검토 요약·원천 근거·전달 체크리스트"}</p>
+      {accessProblem && <p role="alert">{accessProblem}</p>}
       <button type="button" disabled={busy || !reviewed || packageBlocked} onClick={() => void record(format)}>검토자료 생성</button>
     </>}
     <h3>검토 및 생성 이력</h3>
@@ -216,7 +225,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       {event.created_at} · {event.format ?? "검토 기록"} · {event.id} · {event.actor_id} · {event.source_digest === source?.source_digest ? "현재 원천" : "이전 또는 미확인 원천"}
       {" · "}<code>{event.source_digest}</code>
       {event.format && <><br />다운로드 허용 {event.download_count}회 · 최근 {event.last_download_at ?? "기록 없음"}<br />SHA-256 <code>{event.file_sha256}</code>{" "}
-        {(book || event.includes_assets) && (!source?.details_visible || !company.permissions.includes("report.download_history")) ? "회계 상세 권한 필요" : event.includes_settlements && !canReadSettlement(company.permissions)
+        {event.includes_reconciliation && (!source?.reconciliation_visible || !company.permissions.includes("report.download_history")) ? "은행·카드 조회 권한 필요" : (book || event.includes_assets) && (!source?.details_visible || !company.permissions.includes("report.download_history")) ? "회계 상세 권한 필요" : event.includes_settlements && !canReadSettlement(company.permissions)
           ? "정산 상세 권한 필요"
           : <button type="button" onClick={() => void download(event)}>{event.includes_settlements ? "정산 포함 다운로드" : "다운로드"}</button>}</>}
     </li>)}</ul>

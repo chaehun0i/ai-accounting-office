@@ -118,3 +118,15 @@ def test_golden_card_expense_bank_payment_and_zero_payable(api_client, auth_serv
     summary = api_client.get(f"/bank-statements/{statement['id']}/summary", headers=writer).json()
     assert Decimal(summary["difference_amount"]) == Decimal("-50550000")
     assert summary["blocker"] is True
+
+    # 카드 사용과 은행 결제는 각각의 대사 근거로만 남긴다.
+    period = command(
+        api_client,
+        owner,
+        "/tax/periods",
+        {"tax_type": "VAT", "period_start": "2026-10-01", "period_end": "2026-10-31"},
+    )
+    review = api_client.get(f"/tax/periods/{period.json()['id']}/preparation", headers=owner).json()
+    rows = next(s["rows"] for s in review["sheets"] if s["title"] == "은행·카드 원천")
+    assert sorted(r[1] for r in rows) == ["BANK", "CARD"]
+    assert all(r[8] == "MATCHED" and Decimal(r[4]) == Decimal(r[5]) == 1100000 for r in rows)
