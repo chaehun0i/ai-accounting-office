@@ -105,3 +105,16 @@ export function paymentValue(value: string | null) {
 export function canReadSettlement(permissions: readonly string[]) {
   return ["receivable.read", "payable.read", "journal.read", "evidence.read"].every(code => permissions.includes(code));
 }
+
+// 서버가 실제로 내보내는 명세에 맞춰 권한 부족과 원천 검증 실패를 구분한다.
+export function packageAccessProblem(
+  book: boolean,
+  source: { details_visible: boolean; sheets: readonly unknown[] },
+  permissions: readonly string[],
+): string | null {
+  if (book && !source.details_visible) return "장부 상세 조회 권한이 필요합니다.";
+  if ((book || source.sheets.length > 0) && !permissions.includes("report.export")) {
+    return "상세 명세가 포함된 자료는 보고서 내보내기 권한이 필요합니다.";
+  }
+  return null;
+}

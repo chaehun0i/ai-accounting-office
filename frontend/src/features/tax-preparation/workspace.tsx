@@ -9,7 +9,7 @@ import { FactForm, SetupForms, type Candidate } from "./source-forms";
 
 type TaxPeriod = { id: string; tax_type: "VAT" | "WITHHOLDING" | "INCOME" | "CORPORATE"; period_start: string; period_end: string };
 type Check = { guidance: string; code: string; severity: string; source_id: string | null };
-import { paymentValue, canReadSettlement, checkOrigin, requestProblem, scopeLabel, reviewRows, type Fact } from "./facts";
+import { packageAccessProblem, paymentValue, canReadSettlement, checkOrigin, requestProblem, scopeLabel, reviewRows, type Fact } from "./facts";
 type PaymentProof = {
   fact_id: string; kind: "AR" | "AP"; status: string; counterparty_id: string | null;
   origin_id: string | null; origin_date: string | null; origin_amount: string | null;
@@ -88,7 +88,8 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
   const reviewed = history.some(event => !event.format && event.source_digest === source?.source_digest);
   // 인공지능이 미리 확인한 자료와 현재 원천이 다르면 다시 검증한 후에만 생성한다.
   const stale = agent && source && previewDigest !== source.source_digest;
-  const packageBlocked = (book && (!source?.details_visible || !company.permissions.includes("report.export"))) || !source?.package_source_valid || !!stale;
+  const accessProblem = source && packageAccessProblem(book, source, company.permissions);
+  const packageBlocked = !!accessProblem || !source?.package_source_valid || !!stale;
 
   async function record(format: Format | null) {
     if (!source || busy) return;
@@ -210,6 +211,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       </select></label>
       <p>{book ? "장부 기준 · 시산표와 월별 검토 항목은 XLSX 또는 CSV, 요약은 PDF" : format === "XLSX" ? "요약·거래별 명세·전달 체크리스트 시트" :
         format === "CSV" ? "행 유형별 요약·상세·검증 자료" : "검토 요약·원천 근거·전달 체크리스트"}</p>
+      {accessProblem && <p role="alert">{accessProblem}</p>}
       <button type="button" disabled={busy || !reviewed || packageBlocked} onClick={() => void record(format)}>검토자료 생성</button>
     </>}
     <h3>검토 및 생성 이력</h3>
