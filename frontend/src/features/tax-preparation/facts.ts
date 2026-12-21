@@ -57,7 +57,7 @@ export function requestProblem(
   now = new Date(),
 ): string | null {
   const q = text.replace(/\s+/g, "");
-  if (/신고|납부|제출|승인|과세표준|세액|세무조정|홈택스|손금|공제판정/.test(q)) {
+  if (/신고|납부|제출|승인|과세표준|세액|세무조정|홈택스|이체|대사확정|대사해제|자동배분|손금|공제판정/.test(q)) {
     return "회계·세무 검토자료 조회만 지원합니다. 신고·납부·승인은 실행하지 않습니다.";
   }
   const income = /소득세/.test(q);
@@ -71,7 +71,7 @@ export function requestProblem(
   const vat = /부가세|부가가치세|VAT|매입|매출/i.test(q);
   const withholding = /원천세|지급자료/.test(q);
   if ((vat && period.tax_type !== "VAT") || (withholding && period.tax_type !== "WITHHOLDING") ||
-      (!vat && !withholding && !asset && !income && !corporate && !/세무|검토자료|손익|세무사/.test(q))) {
+      (!vat && !withholding && !/(은행|카드).*대사/.test(q) && !asset && !income && !corporate && !/세무|검토자료|손익|세무사/.test(q))) {
     return "선택한 기간의 세무 유형에 맞는 검토자료 요청을 입력하세요.";
   }
   const relative = q.match(/지난달|이번분기|올해/g) ?? [];
