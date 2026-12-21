@@ -6,6 +6,7 @@ from uuid import UUID
 from app.reporting.center.render import ReportDocument
 from app.tax.contracts import Preparation, Vat, Withholding
 from app.tax.models import TaxPreparationEventModel as Event
+from app.tax.reconciliation_source import LINKS, SOURCE
 
 
 def detail(row: Vat | Withholding) -> tuple[str, ...]:
@@ -40,7 +41,13 @@ def detail(row: Vat | Withholding) -> tuple[str, ...]:
 
 
 def document(
-    source: Preparation, company: UUID, generated_at: datetime, review: Event, format: str
+    source: Preparation,
+    company: UUID,
+    generated_at: datetime,
+    review: Event,
+    format: str,
+    *,
+    creator: UUID | None = None,
 ) -> ReportDocument:
     book = source.period.tax_type in ("INCOME", "CORPORATE")
     summary = (
@@ -139,6 +146,13 @@ def document(
         ("원천 digest", source.source_digest),
         ("검토 기록", str(review.id)),
         ("검토자", str(review.actor_id)),
+        ("생성자", str(creator) if creator else "미기록"),
+        (
+            "은행·카드",
+            "거래일 기준 · 현재 대사 · 세무 합산 제외"
+            if source.reconciliation_visible
+            else "상세 권한 없음",
+        ),
         ("생성 시점", generated_at.isoformat()),
     )
     columns: tuple[str, ...] = ("사실 ID", "차수", "거래 ID", "거래 버전", "증빙 ID", "거래 digest")
@@ -206,7 +220,7 @@ def document(
                         "검증",
                         sheet.title,
                         row[0],
-                        row[-1],
+                        row[{SOURCE: 8, LINKS: 4}.get(sheet.title, -1)],
                         " · ".join(f"{k}={v}" for k, v in zip(sheet.columns, row, strict=True)),
                         *blank,
                     )
@@ -248,6 +262,22 @@ def document(
     rows: list[tuple[str, ...]] = []
     for sheet in source.sheets:
         rows.append((sheet.title, str(len(sheet.rows)), "회계상 명세"))
+        if sheet.title == SOURCE:
+            for kind in ("BANK", "CARD"):
+                records = [r for r in sheet.rows if r[1] == kind]
+                if records:
+                    rows.append(
+                        (
+                            kind,
+                            f"등록 {len(records)}건",
+                            f"미대사·부분 등 {sum(r[8] != 'MATCHED' for r in records)}건",
+                        )
+                    )
+                    rows.extend(
+                        (r[0], r[8], r[7])
+                        for r in records
+                        if r[8] != "MATCHED" or r[7] != "CAPTURED"
+                    )
         if sheet.title == "자산 취득·상각":
             for row in sheet.rows:
                 rows.extend(
