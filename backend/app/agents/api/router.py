@@ -1,6 +1,7 @@
 """실행 조회와 재개 API입니다. 사람 응답은 회계 승인이 아닙니다."""
 
-from typing import Annotated, Literal
+from datetime import date
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query
@@ -187,6 +188,19 @@ def resume(
         run_id,
         payload.expected_version,
         HumanDecision(decision=payload.decision),
+    )
+
+
+@router.get("/agent/queries/inventory")
+def inventory(
+    start: date, end: date, actor: Actor, company_id: CompanyScope, service: Service
+) -> Result[dict[str, Any]]:
+    return Result[dict[str, Any]].model_validate(
+        service.registry.execute(
+            "inventory.valuation.read",
+            {"start": start.isoformat(), "end": end.isoformat()},
+            ToolContext(actor, company_id),
+        ).model_dump()
     )
 
 
