@@ -7,6 +7,7 @@ import { AccountingQueryWorkspace } from "@/features/ai-team/accounting-query-wo
 import { askContextKey, parseAskContext } from "@/features/ai-team/context";
 import { CompanyPage } from "@/features/navigation/office-shell";
 
+import { InventoryWorkspace } from "@/features/accounting/inventory-workspace";
 import { TaxWorkspace } from "@/features/tax-preparation/workspace";
 
 export default function Page() {
@@ -19,6 +20,7 @@ function AIPage() {
   return <CompanyPage href="/ai-team">{company =>
     <>{company.permissions.includes("period.read") &&
       <AccountingQueryWorkspace key={askContextKey(company.id, context)} company={company} context={context} />}
+    {company.permissions.includes("inventory.read") && <InventoryWorkspace key={"inventory-"+company.id} company={company} agent />}
     {company.permissions.includes("tax.read") && <TaxWorkspace key={company.id} company={company} agent />}</>
   }</CompanyPage>;
 }
