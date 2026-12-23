@@ -198,6 +198,14 @@ class JournalCommands:
                 uow.journals.add(result)
             else:
                 target = transition(current.status, command)
+                if (
+                    current.source_type == "INVENTORY"
+                    and command != "reject"
+                    and not uow.reference_exists(company, "inventory_issue", current.id)
+                ):
+                    raise AccountingError(
+                        "INVENTORY_SOURCE_STALE", "입고·매출 원천의 역분개를 확인하세요.", 409
+                    )
                 validate_journal(uow, current)
                 if (
                     current.source_type == "ASSET"

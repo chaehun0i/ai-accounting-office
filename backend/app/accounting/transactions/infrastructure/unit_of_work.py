@@ -19,6 +19,41 @@ class TransactionSQLAlchemyUnitOfWork(MasterSQLAlchemyUnitOfWork):
         return self
 
     def reference_exists(self, company_id: UUID, kind: str, resource_id: UUID) -> bool:
+        if kind == "inventory_issue":
+            from app.accounting.journals.infrastructure.models import JournalModel
+            from app.inventory.models import Movement
+
+            # 출고 제안 이후 매출이나 앞선 원가층이 역분개되면 그대로 승인할 수 없다.
+            move = self.session.scalar(
+                select(Movement).where(
+                    Movement.company_id == company_id,
+                    Movement.journal_id == resource_id,
+                    Movement.kind == "ISSUE",
+                )
+            )
+            if not move:
+                return False
+            scope = (
+                Movement.company_id == company_id,
+                Movement.item_id == move.item_id,
+                Movement.warehouse_id == move.warehouse_id,
+                Movement.sequence <= move.sequence,
+            )
+            origins = (
+                select(Movement.source_id)
+                .where(*scope)
+                .union(select(Movement.journal_id).where(*scope))
+            )
+            return (
+                self.session.scalar(
+                    select(JournalModel.id).where(
+                        JournalModel.company_id == company_id,
+                        JournalModel.status == "POSTED",
+                        JournalModel.reversal_of_id.in_(origins),
+                    )
+                )
+                is None
+            )
         if kind == "asset_journal":
             from app.accounting.journals.infrastructure.models import JournalModel
             from app.assets.infrastructure.models import DepreciationLineModel, FixedAssetModel
