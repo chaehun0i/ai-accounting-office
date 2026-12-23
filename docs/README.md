@@ -4,6 +4,7 @@
 
 설계 기준은 로컬 `AI_Accounting_Office_v0.2.7_통합설계_정본`입니다. 구현은 GitHub main과 [제품 지원표](verification/product-capabilities.md), [아키텍처](architecture.md)를 대조합니다. 검증 문서의 과거 SHA와 테스트 수치는 당시 기록입니다.
 
+- [재고 수불·평가·월마감 인계](accounting/inventory.md)
 - [고정자산 등록·상각·월말 명세 API](accounting/fixed-asset-depreciation-rules.md) → [월마감 검사](accounting/period-closing.md) → [세무 검토자료 인계](accounting/tax-preparation-handoff.md)
 - [회계 Pilot](verification/accounting-pilot-workflow.md) · [복구 훈련](platform/accounting-recovery.md) · [장애 대응](platform/incident-response.md)
 

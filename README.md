@@ -239,7 +239,7 @@ python -m pytest --require-postgres
 
 [로드맵 #83](https://github.com/chaehun0i/ai-accounting-office/issues/83)에서 후속 작업을 추적합니다. [내부 회계 Pilot](docs/verification/accounting-pilot-workflow.md)은 고객 장부 검증과 구분합니다. [복구 훈련](docs/platform/accounting-recovery.md)과 [장애 대응](docs/platform/incident-response.md)을 지원하며 운영 환경의 복구 목표 실측과 최종 출시 검증은 남아 있습니다.
 
-기초자료와 거래에서 전표를 작성하고 독립 승인·기표를 거쳐 원장과 시산표를 확인합니다. 채권·채무 부분정산, 은행·카드 대사와 [월마감](docs/accounting/period-closing.md)을 지원합니다. [고정자산](docs/accounting/fixed-asset-depreciation-rules.md)은 취득 전표 연결, 정액법 상각 초안, 승인·기표 후 월말 GL 대사까지 지원합니다.
+기초자료와 거래에서 전표를 작성하고 독립 승인·기표를 거쳐 원장과 시산표를 확인합니다. 채권·채무 부분정산, 은행·카드 대사와 [월마감](docs/accounting/period-closing.md)을 지원합니다. [재고 수불부](docs/accounting/inventory.md)에서 기표된 입고와 매출원가 초안, 월말 원장 차이를 확인합니다. [고정자산](docs/accounting/fixed-asset-depreciation-rules.md)은 취득 전표 연결, 정액법 상각 초안, 승인·기표 후 월말 GL 대사까지 지원합니다.
 
 마감한 기간의 BS·IS·CF·SCE·Notes를 지원 범위에서 대사하고 [전체 세트](docs/accounting/statement-set-approval.md)를 독립 승인해 Report Center에서 내보냅니다. [비교 제표](docs/accounting/comparative-financial-statements.md)는 같은 분류 체계의 BS·IS에 한정합니다.
 
