@@ -51,6 +51,7 @@ from app.intake.infrastructure.parser import parse_file
 from app.intake.infrastructure.unit_of_work import IntakeSQLAlchemyUnitOfWork
 from app.intake.promotion.application.service import PromotionService
 from app.intake.promotion.infrastructure.unit_of_work import PromotionSQLAlchemyUnitOfWork
+from app.inventory.service import InventoryService
 from app.jobs.application.runtime import RuntimeAudit
 from app.jobs.infrastructure.unit_of_work import RuntimeSQLAlchemyUnitOfWork
 from app.llm.gateway import LLMGateway
@@ -79,6 +80,7 @@ from app.tax.unit_of_work import TaxUnitOfWork
 from app.tools.accounting import build_registry
 from app.tools.approved_reports import definition as approved_report_tool
 from app.tools.comparatives import definition as comparative_tool
+from app.tools.inventory import definition as inventory_tool
 from app.tools.registry import ToolRegistry
 from app.tools.tax_preparation import definition as tax_preparation_tool
 from app.tools.tax_preparation import package_definition as tax_package_tool
@@ -117,6 +119,7 @@ class Services:
     comparative_statements: ComparativeStatementsService | None = None
     report_center: ReportCenterService | None = None
     cash_flow: CashFlowService | None = None
+    inventory: InventoryService | None = None
     assets: AssetService | None = None
     tax: TaxService | None = None
 
@@ -184,6 +187,7 @@ def create_services(settings: Settings) -> tuple[Engine, Services]:
             LocalObjectStorage(Path(settings.storage_root)),
         ),
         cash_flow=CashFlowService(lambda: CashFlowUnitOfWork(sessions)),
+        inventory=InventoryService(lambda: AssetSQLAlchemyUnitOfWork(sessions)),
         assets=AssetService(lambda: AssetSQLAlchemyUnitOfWork(sessions)),
         tax=TaxService(lambda: TaxUnitOfWork(sessions)),
     )
@@ -211,6 +215,8 @@ def create_services(settings: Settings) -> tuple[Engine, Services]:
     registry.register(approved_report_tool(container.report_center))
     registry.register(approved_report_tool(container.report_center, statement_set=True))
     assert container.tax is not None
+    assert container.inventory is not None
+    registry.register(inventory_tool(container.inventory))
     registry.register(tax_preparation_tool(container.tax))
     registry.register(tax_package_tool(TaxHandoff(container.tax, container.report_center.storage)))
     audit = RuntimeAudit(lambda: RuntimeSQLAlchemyUnitOfWork(sessions))

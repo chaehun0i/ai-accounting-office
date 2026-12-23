@@ -168,6 +168,20 @@ class ClosingService:
             ),
         )
         # 자산이 없는 회사의 해시는 유지하고 대사 차이는 검토 경고로 표시한다.
+        # 재고를 사용하지 않는 회사의 기존 마감 조건과 원천 해시는 유지한다.
+        inventory = uow.inventory_check(company, period)
+        if inventory:
+            checks += (
+                ClosingCheckResult(
+                    check_code="INVENTORY_RECONCILIATION",
+                    severity="WARNING" if inventory[1] else "PASS",
+                    result_code="REVIEW_REQUIRED" if inventory[1] else "OK",
+                    amount_impact=ZERO,
+                    source_type=None,
+                    source_id=None,
+                    evidence_ref=None,
+                ),
+            )
         asset_report = reconciliation(uow.assets, company, period)
         if asset_report["rows"]:
             checks += (
@@ -183,6 +197,7 @@ class ClosingService:
             )
         source_digest = stable_digest(
             (
+                *([inventory[0]] if inventory else []),
                 fact_digest,
                 bank_digest,
                 ar_digest,

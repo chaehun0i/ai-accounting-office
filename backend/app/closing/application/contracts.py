@@ -4,6 +4,7 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
+from app.accounting.periods.domain.entities import Period
 from app.assets.application.contracts import Assets
 from app.closing.domain.entities import (
     ClosingAdjustment,
@@ -63,6 +64,7 @@ class ClosingStore(Protocol):
 
 
 class ClosingUnitOfWork(BankingUnitOfWork, Protocol):
+    def inventory_check(self, company: UUID, period: Period) -> tuple[str, bool] | None: ...
     @property
     def assets(self) -> Assets: ...
     @property

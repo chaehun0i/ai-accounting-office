@@ -10,7 +10,7 @@
 | 비교 재무제표 | 같은 taxonomy BS/IS·표시 재분류·독립 승인·Export | CF/SCE/Notes 비교, taxonomy bridge와 restatement 미지원. `reporting/comparatives/` |
 | 전체 제표 세트 승인 | 다섯 원천 고정·독립 승인·Export, #142에서 월마감과 승인 세트 인계 | BS/IS GENERATED는 세트 승인과 구분. [계약](../accounting/statement-set-approval.md) |
 | 고정자산 | [기표된 취득 전표 연결·정액법 상각·독립 승인·월말 GL 대사와 명세](../accounting/fixed-asset-depreciation-rules.md) | 처분·손상·세무상 상각 제외 |
-| 재고·선택 원가 | 기존 전표로 회계 표현 가능 | 품목·창고·수불·평가·실사·GL 대사 Subledger 미구현. 업종별 선택 Capability와 기본 회계 분리 |
+| [재고 수불부](../accounting/inventory.md) | 품목·창고, 입고 전표, FIFO·이동평균 출고 초안, 승인·기표, 월말 GL 대사, 명세 및 AI 조회 | 단일 원전표·단일 품목 기준. 실사 조정·창고간 이동·반품·원가 배부·세무 V3 제외 |
 | 세무 | [VAT·원천세 원천 검증, 사람 검토, 패키지 생성·다운로드와 AI 인계](../accounting/tax-preparation-handoff.md). 기간 말 직접 연결된 정산 근거 검토, 월별 자산 명세 및 소득세·법인세 장부 검토 | 지급자료 완전성, 법정 규칙·효력일, 신고 서식 및 세무사 검증 필요 |
 | AR/AP 실무 예외 | 부분정산·대사, 초안 재검토, 미배분·역분개 확인 | 정산 취소·역분개 연계, 대손 및 후속 미배분금 적용 계약 보완. `finance/settlements/` |
 | Agent | Registry→Application 조회·초안·공동 검토·비교 검토·사람 확인 승인본 Export | 다른 변경성 Action, 상시 worker·취소·장애 복구 운영 필요. 기존 Tool 지원 범위와 구분 |
@@ -22,7 +22,7 @@
 ## 후속 로드맵
 
 1. AR/AP 정산 취소·정정과 미배분금 재배분의 승인 및 대사 계약을 확인한다.
-2. 재고 수불·평가·실사 차이와 GL 대사를 먼저 연결하고 원가 배부와 재공품 대사를 후속 검토한다.
+2. 재고 실사 차이와 정정·이동을 보완하고 원가 배부와 재공품 대사를 후속 검토한다.
 3. 세무 검토자료는 검증된 원천부터 확장한다. 고정자산 처분·손상과 세무상 상각 판단은 별도 정책이 필요하다.
 
 [연말 손익 대체 ADR](../accounting/year-end-closing-adr.md)은 승인 대기다. 운영 환경에서는 [장애 대응](../platform/incident-response.md)과 복구 성능을 검증해야 한다. 핵심 기능 범위를 확정한 뒤 테스트·코드 정리와 최종 Release Gate를 진행한다.

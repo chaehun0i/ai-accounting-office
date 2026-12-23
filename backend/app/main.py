@@ -34,6 +34,7 @@ from app.health import router as health_router
 from app.identity.auth.api.router import router as auth_router
 from app.identity.invitations.api.router import router as invitations_router
 from app.intake.api.router import router as intake_router
+from app.inventory.router import router as inventory_router
 from app.onboarding.api.router import router as onboarding_router
 from app.reporting.cash_flow.api import router as cash_flow_router
 from app.reporting.center.api import router as report_center_router
@@ -176,6 +177,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(disclosure_router)
     app.include_router(metric_router)
     app.include_router(asset_router)
+    app.include_router(inventory_router)
     app.include_router(tax_router)
     app.include_router(health_router)
     app.include_router(auth_router)

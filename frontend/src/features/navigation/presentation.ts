@@ -2,7 +2,7 @@
 import { BookOpen, Bot, Building2, ClipboardList, FileInput, Home, ListChecks, ReceiptText, Settings2, Table2, type LucideIcon } from "lucide-react";
 export const routeIcons: Record<string, LucideIcon> = {
   "/": Home, "/companies": Building2, "/onboarding": ListChecks, "/imports": FileInput,
-  "/transactions": ReceiptText, "/journals": ClipboardList, "/fixed-assets": BookOpen, "/ledger": BookOpen,
+  "/transactions": ReceiptText, "/journals": ClipboardList, "/inventory": BookOpen, "/fixed-assets": BookOpen, "/ledger": BookOpen,
   "/receivables": ReceiptText, "/payables": ReceiptText,
   "/business-documents": ReceiptText,
   "/bank-reconciliation": ReceiptText, "/card-reconciliation": ReceiptText,
@@ -21,6 +21,7 @@ export const routeDescriptions: Record<string, string> = {
   "/bank-reconciliation": "은행 명세와 기존 거래·수금·지급 자료를 연결하고 장부 잔액과 비교합니다.",
   "/card-reconciliation": "카드 원천의 승인·취소·환불을 확인하고 기존 회계 자료와 대사합니다.",
   "/business-documents": "매출·매입 문서를 검토하고 확정하여 거래와 채권·채무에 연결합니다.",
+  "/inventory": "품목별 입출고를 기록하고 재고 평가액과 총계정원장을 대사합니다.",
   "/fixed-assets": "취득 전표를 등록하고 월별 상각액과 원장을 대사합니다.",
   "/journals": "분개를 작성하고 별도 검토자의 승인 후 장부에 반영합니다.",
   "/receivables": "거래처별 받을 금액과 수금 배분을 확인하고 원장과 대사합니다.",
