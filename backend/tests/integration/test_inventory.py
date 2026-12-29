@@ -95,6 +95,41 @@ def test_inventory_month(isolated_document_client):
         "/inventory/valuation", params=params, headers={**writer, "X-Company-ID": str(uuid4())}
     ).status_code in (403, 404)
     before = report()
+    from tests.integration.test_tax_payment_evidence import invite_tax_reviewer
+
+    def tax_create(url, **data):
+        response = c.post(url, headers={**owner, "Idempotency-Key": str(uuid4())}, json=data)
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    tax_create(
+        "/tax/profiles",
+        taxpayer_type="CORPORATION",
+        tax_regime="VAT_GENERAL",
+        effective_from="2026-01-01",
+        source="재고 검증",
+    )
+    tax_period = tax_create(
+        "/tax/periods", tax_type="CORPORATE", period_start=params["start"], period_end=params["end"]
+    )
+    tax_path = f"/tax/periods/{tax_period['id']}/preparation"
+    checker = invite_tax_reviewer(c, owner)
+
+    def tax_report():
+        response = c.get(tax_path, headers=owner)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    old_tax = tax_report()
+    assert (
+        c.post(
+            tax_path + "/events",
+            headers=checker,
+            json={"expected_digest": old_tax["source_digest"]},
+        ).status_code
+        == 201
+    )
+
     issue = {
         **receipt,
         "source_id": sale["id"],
@@ -188,5 +223,74 @@ def test_inventory_month(isolated_document_client):
     ).all()
     assert len(audits) == 3 and dict(audits) == receipts
     connection.commit()
+    current_tax = tax_report()
+    assert current_tax["source_digest"] != old_tax["source_digest"]
+    tax_sheets = {sheet["title"]: sheet["rows"] for sheet in current_tax["sheets"]}
+    assert Decimal(tax_sheets["재고 수불·평가"][0][-1]) == 500
+    assert Decimal(dict(tax_sheets["장부 요약"])["장부 손익"]) == 1000
+    assert any(row[8] == draft["journal_id"] for row in tax_sheets["재고 전표 근거"])
+    assert Decimal(tax_sheets["재고 GL 대사"][0][-1]) == 0
+    validation = c.get(
+        "/agent/queries/tax-preparation", params={"period_id": tax_period["id"]}, headers=owner
+    )
+    assert validation.status_code == 200, validation.text
+    assert "재고 수불·평가" in validation.json()["data"]["coverage"]
+    stale = c.post(
+        tax_path + "/events",
+        headers={**owner, "Idempotency-Key": str(uuid4())},
+        json={"expected_digest": old_tax["source_digest"], "format": "XLSX"},
+    )
+    assert stale.status_code == 409
+    reviewed = c.post(
+        tax_path + "/events",
+        headers={**checker, "Idempotency-Key": str(uuid4())},
+        json={"expected_digest": current_tax["source_digest"]},
+    )
+    assert reviewed.status_code == 201, reviewed.text
+    tax_exports = []
+    for fmt in ("XLSX", "CSV", "PDF"):
+        package = tax_create(
+            tax_path + "/events", expected_digest=current_tax["source_digest"], format=fmt
+        )
+        assert package["includes_inventory"]
+        download_tax = f"/tax/preparation/packages/{package['id']}/download"
+        tax_exports.append(download_tax)
+        assert c.get(download_tax, headers=checker).status_code == 403
+        data = c.get(download_tax, headers=owner)
+        assert data.status_code == 200, data.text
+        if fmt == "XLSX":
+            assert (
+                list(load_workbook(BytesIO(data.content))["재고 수불·평가"].values)[1][-1]
+                == "500.0000"
+            )
+        elif fmt == "CSV":
+            assert draft["journal_id"].encode() in data.content
+        else:
+            assert data.content.startswith(b"%PDF")
+    assert c.get(tax_exports[0], headers={**owner, "X-Company-ID": str(uuid4())}).status_code in (
+        403,
+        404,
+    )
+    # 테스트 회사의 회계 담당자에게 세무 조회를 부여하고 재고 권한만 회수한다.
+    connection.execute(
+        text(
+            "INSERT INTO role_permissions (role_code, permission_code) VALUES "
+            "('ACCOUNTANT','tax.read')"
+        )
+    )
+    connection.commit()
+    assert c.get(tax_exports[0], headers=writer).status_code == 200
+    # 장부 조회가 유지되더라도 재고 조회를 회수하면 과거 파일을 내려받을 수 없다.
+    connection.execute(
+        text(
+            "DELETE FROM role_permissions "
+            "WHERE role_code='ACCOUNTANT' AND permission_code='inventory.read'"
+        )
+    )
+    connection.commit()
+    assert c.get(tax_exports[0], headers=writer).status_code == 403
+    limited = c.get(tax_path, headers=writer)
+    assert limited.status_code == 200
+    assert not any(s["title"].startswith("재고 ") for s in limited.json()["sheets"])
     close_period(c, owner, writer, review, period)
     assert send(path, receipt, "locked").json()["code"] == "PERIOD_NOT_OPEN"
