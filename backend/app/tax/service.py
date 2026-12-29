@@ -30,6 +30,7 @@ from app.tax.contracts import (
     WithholdingCreate,
     WithholdingRequest,
 )
+from app.tax.inventory_source import attach_inventory, restrict_inventory
 from app.tax.models import (
     TaxCommandModel,
     TaxPeriodModel,
@@ -273,6 +274,7 @@ class TaxService:
             required = BOOK_READ if source.period.tax_type in BOOK_TYPES else ASSET_READ
             source.details_visible = required.issubset(access.permissions)
             restrict_reconciliation(source, access.permissions)
+            restrict_inventory(source, access.permissions)
             if not DETAIL_PERMISSIONS.issubset(access.permissions):
                 source.payment_proofs = ()
             uow.tax.add(
@@ -368,6 +370,7 @@ class TaxService:
             required = BOOK_READ if prepared.period.tax_type in BOOK_TYPES else ASSET_READ
             prepared.details_visible = required.issubset(access.permissions)
             restrict_reconciliation(prepared, access.permissions)
+            restrict_inventory(prepared, access.permissions)
             prepared.payment_details_allowed = DETAIL_PERMISSIONS.issubset(access.permissions)
             if not prepared.payment_details_allowed:
                 prepared.payment_proofs = ()
@@ -385,6 +388,7 @@ class TaxService:
                 uow.session, company, Period.model_validate(period), uow.tax.profiles(company)
             )
             attach_reconciliation(uow.session, company, book)
+            attach_inventory(uow.session, company, book)
             return book
         vat, withholding = uow.tax.facts(company)
         transactions = uow.tax.transactions(company, period.period_start, period.period_end)
