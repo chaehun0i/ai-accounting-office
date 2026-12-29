@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.reporting.center.render import ReportDocument
 from app.tax.contracts import Preparation, Vat, Withholding
+from app.tax.inventory_source import BALANCES, RECONCILIATION
 from app.tax.models import TaxPreparationEventModel as Event
 from app.tax.reconciliation_source import LINKS, SOURCE
 
@@ -262,6 +263,12 @@ def document(
     rows: list[tuple[str, ...]] = []
     for sheet in source.sheets:
         rows.append((sheet.title, str(len(sheet.rows)), "회계상 명세"))
+        if sheet.title == BALANCES:
+            rows.extend(
+                (f"{r[0]} · {r[1]}", f"기말 {r[10]} {r[3]}", f"평가액 {r[11]}") for r in sheet.rows
+            )
+        if sheet.title == RECONCILIATION:
+            rows.extend((r[0], f"GL {r[2]}", f"차이 {r[3]}") for r in sheet.rows)
         if sheet.title == SOURCE:
             for kind in ("BANK", "CARD"):
                 records = [r for r in sheet.rows if r[1] == kind]

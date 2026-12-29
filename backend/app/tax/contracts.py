@@ -150,6 +150,11 @@ _GUIDANCE = {
     "BOOK_GAP": "누락 월 또는 부분 기간입니다. 연간 확정 자료로 사용할 수 없습니다.",
     "BOOK_STATEMENT": "현행 마감 차수의 제표 누락 또는 분류 기준 변경을 확인하세요.",
     "BOOK_PROVISIONAL": "미마감·재개 또는 부분 월을 포함한 임시 검토자료입니다.",
+    "TAX_INVENTORY_UNAVAILABLE": "등록된 재고 계정이 없어 재고 원천을 검증할 수 없습니다.",
+    "TAX_INVENTORY_NO_MOVEMENTS": "수불 근거가 없습니다. 실제 재고가 없다는 뜻은 아닙니다.",
+    "TAX_INVENTORY_SCOPE": "회계상 재고 근거입니다. 재합산과 세무 판단은 제외합니다.",
+    "TAX_INVENTORY_REVIEW": "수불부에서 미기표, 역분개 및 GL 차이를 확인하세요.",
+    "TAX_INVENTORY_MATCHED": "지원 범위에서 재고 보조원장과 GL 잔액이 일치합니다.",
     "ASSET_SCOPE": "취득·정액법 상각만 포함합니다. 처분·손상 및 세무상 인정액은 미검증입니다.",
     "ASSET_PERIOD": "완전한 회계 월과 일치하지 않는 범위는 자산 검증에서 제외합니다.",
     "ASSET_SOURCE_REVERSED": "취득 또는 상각 전표와 역분개를 대조하세요.",
@@ -289,6 +294,7 @@ class PreparationAction(Input):
 class PreparationEvent(Input):
     download_count: int = 0
     last_download_at: datetime | None = None
+    includes_inventory: bool = False
     includes_reconciliation: bool = False
     includes_assets: bool = False
     includes_settlements: bool = False

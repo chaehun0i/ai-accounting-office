@@ -22,6 +22,7 @@ from app.tax.contracts import (
     PreparationEvent,
     ToolTrace,
 )
+from app.tax.inventory_source import INVENTORY_READ, INVENTORY_SHEETS, restrict_inventory
 from app.tax.models import TaxDownloadModel, TaxPeriodModel, TaxToolTraceModel
 from app.tax.models import TaxPreparationEventModel as Event
 from app.tax.package import document
@@ -124,6 +125,7 @@ class TaxHandoff:
                     return PreparationEvent.model_validate(old)
                 # 검토·생성 이력이 저장될 때까지 같은 회사의 대사 확정·해제를 막는다.
                 uow.banking.lock(company)
+                uow.dimensions.lock_scope(company)
                 source = self.tax.preparation_in(uow, company, period)
                 # 검토 후 원천이 바뀌면 같은 기간이라도 이전 검토를 새 자료에 적용할 수 없다.
                 if source.source_digest != payload.expected_digest:
@@ -171,6 +173,10 @@ class TaxHandoff:
                             require_company(uow, actor, company, code)
                     source.details_visible = ASSET_READ.issubset(access.permissions)
                     restrict_reconciliation(source, access.permissions)
+                    restrict_inventory(source, access.permissions)
+                    event.includes_inventory = any(
+                        s.title in INVENTORY_SHEETS for s in source.sheets
+                    )
                     event.includes_reconciliation = any(s.title == SOURCE for s in source.sheets)
                     if source.sheets:
                         require_company(uow, actor, company, "report.export")
@@ -241,6 +247,9 @@ class TaxHandoff:
                 raise ResourceNotFound()
             if period.tax_type in BOOK_TYPES:
                 for code in sorted(BOOK_READ | {"report.download_history"}):
+                    require_company(uow, actor, company, code)
+            if event.includes_inventory:
+                for code in sorted(INVENTORY_READ | {"report.download_history"}):
                     require_company(uow, actor, company, code)
             if event.includes_reconciliation:
                 for code in sorted(READ_SCOPE | {"report.download_history"}):
