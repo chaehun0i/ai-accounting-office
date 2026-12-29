@@ -70,6 +70,8 @@ test("장부와 자산 요청은 선택한 세무 유형 및 서울 기준 기�
   const book = {tax_type: "CORPORATE", period_start: "2027-01-01", period_end: "2027-12-31"} as const;
   assert.equal(requestProblem("올해 법인세 검토용 회계자료를 준비해 줘", book, now), null);
   assert.equal(requestProblem("이번 기간 상각 명세 검토", book, now), null);
+  assert.equal(requestProblem("선택 기간 재고 수불 및 매출원가 조회", book, now), null);
+  assert.ok(requestProblem("재고 수불 조회", {...book, tax_type:"VAT"}, now));
   assert.ok(requestProblem("소득세 자료", book, now));
   assert.ok(requestProblem("법인세 세액 계산", book, now));
   assert.ok(requestProblem("올해 법인세 자료", {...book,period_end:"2027-01-31"}, now));

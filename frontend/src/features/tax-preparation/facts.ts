@@ -63,15 +63,16 @@ export function requestProblem(
   const income = /소득세/.test(q);
   const corporate = /법인세/.test(q);
   const asset = /고정자산|상각/.test(q);
+  const inventory = /재고|수불|매출원가/.test(q);
   const book = ["CORPORATE", "INCOME"].includes(period.tax_type);
   if ((income && period.tax_type !== "INCOME") || (corporate && period.tax_type !== "CORPORATE") ||
-      (asset && period.tax_type === "WITHHOLDING") || (/손익/.test(q) && !book)) {
+      (asset && period.tax_type === "WITHHOLDING") || ((inventory || /손익/.test(q)) && !book)) {
     return "요청한 자료 유형과 일치하는 세무 기간을 선택하세요.";
   }
-  const vat = /부가세|부가가치세|VAT|매입|매출/i.test(q);
+  const vat = /부가세|부가가치세|VAT|매입|매출(?!원가)/i.test(q);
   const withholding = /원천세|지급자료/.test(q);
   if ((vat && period.tax_type !== "VAT") || (withholding && period.tax_type !== "WITHHOLDING") ||
-      (!vat && !withholding && !/(은행|카드).*대사/.test(q) && !asset && !income && !corporate && !/세무|검토자료|손익|세무사/.test(q))) {
+      (!vat && !withholding && !/(은행|카드).*대사/.test(q) && !asset && !inventory && !income && !corporate && !/세무|검토자료|손익|세무사/.test(q))) {
     return "선택한 기간의 세무 유형에 맞는 검토자료 요청을 입력하세요.";
   }
   const relative = q.match(/지난달|이번분기|올해/g) ?? [];

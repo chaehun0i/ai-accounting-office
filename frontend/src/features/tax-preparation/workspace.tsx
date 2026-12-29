@@ -27,7 +27,7 @@ type Preparation = {
   source_digest: string; status: string; package_source_valid: boolean; checks: Check[]; vat_items: Fact[]; withholding_items: Fact[];
   sales_supply: string; purchase_supply: string; purchase_tax: string; output_tax: string; deductible_input_tax: string; net_payments: string; withholding_tax: string; local_tax: string;
 };
-type TaxEvent = { includes_reconciliation: boolean; download_count: number; last_download_at: string | null; includes_assets: boolean; includes_settlements: boolean; id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
+type TaxEvent = { includes_inventory: boolean; includes_reconciliation: boolean; download_count: number; last_download_at: string | null; includes_assets: boolean; includes_settlements: boolean; id: string; actor_id: string; source_digest: string; created_at: string; format: string | null; file_sha256: string | null };
 type Preview = { data: { coverage: string[]; source_digest: string; checks: Check[]; next_path: string; status: string } };
 type Format = "CSV" | "PDF" | "XLSX";
 
@@ -158,6 +158,8 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
         <Link href="/bank-reconciliation">은행 대사 확인</Link>{" · "}
         <Link href="/card-reconciliation">카드 대사 확인</Link>
       </> : <p>은행·카드 상세 조회 권한이 없어 검증 안내만 표시합니다.</p>}
+      {source.sheets.some(sheet => sheet.title === "재고 수불·평가") &&
+        <p><Link href="/inventory">재고 수불부에서 GL 차이와 증빙 확인</Link></p>}
       {source.sheets.map(sheet => <details key={sheet.title}>
         <summary>{sheet.title} · {sheet.rows.length}행</summary>
         <div style={{ overflowX: "auto" }}><table><thead><tr>{sheet.columns.map(col => <th key={col}>{col}</th>)}</tr></thead>
@@ -225,7 +227,7 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
       {event.created_at} · {event.format ?? "검토 기록"} · {event.id} · {event.actor_id} · {event.source_digest === source?.source_digest ? "현재 원천" : "이전 또는 미확인 원천"}
       {" · "}<code>{event.source_digest}</code>
       {event.format && <><br />다운로드 허용 {event.download_count}회 · 최근 {event.last_download_at ?? "기록 없음"}<br />SHA-256 <code>{event.file_sha256}</code>{" "}
-        {event.includes_reconciliation && (!source?.reconciliation_visible || !company.permissions.includes("report.download_history")) ? "은행·카드 조회 권한 필요" : (book || event.includes_assets) && (!source?.details_visible || !company.permissions.includes("report.download_history")) ? "회계 상세 권한 필요" : event.includes_settlements && !canReadSettlement(company.permissions)
+        {event.includes_inventory && !["inventory.read", "journal.read", "ledger.read", "report.download_history"].every(code => company.permissions.includes(code)) ? "재고 상세 권한 필요" : event.includes_reconciliation && (!source?.reconciliation_visible || !company.permissions.includes("report.download_history")) ? "은행·카드 조회 권한 필요" : (book || event.includes_assets) && (!source?.details_visible || !company.permissions.includes("report.download_history")) ? "회계 상세 권한 필요" : event.includes_settlements && !canReadSettlement(company.permissions)
           ? "정산 상세 권한 필요"
           : <button type="button" onClick={() => void download(event)}>{event.includes_settlements ? "정산 포함 다운로드" : "다운로드"}</button>}</>}
     </li>)}</ul>
