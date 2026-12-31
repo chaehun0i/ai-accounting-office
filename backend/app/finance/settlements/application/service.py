@@ -14,13 +14,14 @@ from app.contracts.access_errors import ResourceNotFound
 from app.finance.receivables.application.service import ObligationService
 from app.finance.settlements.application.contracts import FinanceUnitOfWork
 from app.finance.settlements.application.policy import (
+    advance_account_ids,
     cash_account_ids,
     control_account_ids,
     fingerprint,
     permission,
     require_currency,
 )
-from app.finance.settlements.domain.entities import Allocation, Settlement
+from app.finance.settlements.domain.entities import Allocation, Settlement, SettlementPosition
 from app.finance.settlements.domain.rules import check_version, positive
 from app.identity.users.domain.entities import Principal
 
@@ -52,6 +53,63 @@ class FinanceService(ObligationService):
             if target and uow.obligations(kind).get(company, target, date.max) is None:
                 raise ResourceNotFound()
             return uow.settlements(kind).list(company, target)
+
+    def confirmed_journal_for_reversal(
+        self, actor: Principal, company: UUID, kind: str, resource: UUID, version: int
+    ) -> Journal:
+        with self.factory() as uow:
+            require_company(uow, actor, company, permission(kind))
+            require_company(uow, actor, company, "settlement.reverse")
+            value = uow.settlements(kind).get(company, resource)
+            if value is None:
+                raise ResourceNotFound()
+            check_version(value.version, version)
+            if value.status == "DRAFT":
+                raise AccountingError(
+                    "SETTLEMENT_NOT_CONFIRMED", "확정 정산만 취소할 수 있습니다.", 409
+                )
+            return posted_journal(uow, company, value.journal_entry_id)
+
+    def positions(
+        self, actor: Principal, company: UUID, kind: str, as_of: date
+    ) -> builtins.list[SettlementPosition]:
+        result = []
+        for row in self.settlements(actor, company, kind):
+            if row.settlement_date > as_of:
+                continue
+            applications = tuple(
+                event for event in row.applications if event.effective_date <= as_of
+            )
+            visible = bool(row.reversal_date and row.reversal_date <= as_of)
+            reversed_now = (
+                visible
+                and row.reversal_date is not None
+                and row.reversal_date >= row.settlement_date
+                and row.reversal_status == "POSTED"
+                and row.status != "DRAFT"
+            )
+            spent = sum(
+                (line.allocated_amount for event in applications for line in event.lines),
+                Decimal(0),
+            )
+            active = row.status != "DRAFT" and not reversed_now
+            result.append(
+                SettlementPosition(
+                    id=row.id,
+                    journal_id=row.journal_entry_id,
+                    settlement_date=row.settlement_date,
+                    status="REVERSED" if reversed_now else row.status,
+                    net_allocated=row.total_amount - row.unapplied_amount + spent
+                    if active
+                    else Decimal(0),
+                    available_to_apply=row.unapplied_amount - spent if active else Decimal(0),
+                    reversal_id=row.reversal_id if visible else None,
+                    reversal_status=row.reversal_status if visible else None,
+                    reversal_date=row.reversal_date if visible else None,
+                    applications=applications,
+                )
+            )
+        return result
 
     def create(
         self,
@@ -170,6 +228,14 @@ class FinanceService(ObligationService):
                     raise AccountingError(
                         "BUSINESS_RULE_VIOLATION", "발생일 이전에는 배분할 수 없습니다."
                     )
+                if uow.obligations(kind).has_later_correction(
+                    company, target.id, value.settlement_date
+                ):
+                    raise AccountingError(
+                        "SETTLEMENT_TARGET_STALE",
+                        "후속 정정이 있는 채권·채무는 소급 배분할 수 없습니다.",
+                        409,
+                    )
                 if line.allocated_amount > target.outstanding_amount:
                     raise AccountingError(
                         "SETTLEMENT_ALLOCATION_EXCEEDED", "배분액이 남은 잔액을 초과합니다."
@@ -197,6 +263,164 @@ class FinanceService(ObligationService):
                 datetime.now(UTC),
             )
             return result
+
+    def apply(
+        self,
+        actor: Principal,
+        company: UUID,
+        kind: str,
+        resource: UUID,
+        version: int,
+        journal_id: UUID,
+        journal_version: int,
+        reason: str,
+        lines: tuple[Allocation, ...],
+        key: str,
+    ) -> Settlement:
+        if not lines or len({line.target_id for line in lines}) != len(lines):
+            raise AccountingError(
+                "SETTLEMENT_TARGET_DUPLICATE", "서로 다른 배분 대상을 선택하세요."
+            )
+        lines = tuple(sorted(lines, key=lambda line: line.target_id))
+        command = f"{kind}_APPLY"
+        digest = fingerprint(resource, version, journal_id, journal_version, reason, lines)
+        with self.factory() as uow:
+            # 기존 확정·기표와 같은 회사 행 잠금을 먼저 얻는다.
+            require_company(uow, actor, company, permission(kind, command=True))
+            require_company(uow, actor, company, "settlement.allocate")
+            require_company(uow, actor, company, "journal.read")
+            uow.lock_command(company, actor.user_id, command, key)
+            repo = uow.settlements(kind)
+            replay = repo.replay(company, actor.user_id, command, key, digest)
+            if replay:
+                saved = repo.get(company, replay)
+                assert saved is not None
+                return saved
+            value = repo.get(company, resource, lock=True)
+            if value is None:
+                raise ResourceNotFound()
+            check_version(value.version, version)
+            if value.status != "UNAPPLIED" or value.reversal_id or not reason.strip():
+                raise AccountingError(
+                    "SETTLEMENT_NOT_APPLICABLE", "유효한 미배분 수금·지급을 선택하세요.", 409
+                )
+            if repo.application_exists(company, journal_id):
+                raise AccountingError(
+                    "SETTLEMENT_APPLICATION_EXISTS", "이미 연결된 대체 전표입니다.", 409
+                )
+            source = posted_journal(uow, company, value.journal_entry_id)
+            journal = check_settlement_source(uow, company, journal_id)
+            check_version(journal.version, journal_version)
+            if (
+                journal.source_type != "MANUAL"
+                or journal.reversal_of_id
+                or journal.entry_date < value.settlement_date
+                or not journal.approval_id
+                or journal.approved_by is None
+                or journal.approved_by == journal.created_by
+                or any(item.effective_date > journal.entry_date for item in value.applications)
+            ):
+                raise AccountingError(
+                    "SETTLEMENT_APPLICATION_SOURCE",
+                    "승인·기표된 대체 전표의 일자와 출처를 확인하세요.",
+                    409,
+                )
+
+            # 원전표가 하나의 거래처 선수금·선급금을 명확히 보유한 경우만 적용한다.
+            advances = advance_account_ids(uow, company, kind)
+            source_lines = [line for line in source.lines if line.account_id in advances]
+            if len(source_lines) != 1:
+                raise AccountingError(
+                    "SETTLEMENT_ADVANCE_UNVERIFIED",
+                    "원전표의 선수금·선급금 계정을 확인하세요.",
+                    409,
+                )
+            advance = source_lines[0]
+            original_amount = (
+                advance.credit_amount - advance.debit_amount
+                if kind == "AR"
+                else advance.debit_amount - advance.credit_amount
+            )
+            if advance.counterparty_id is None or original_amount != value.unapplied_amount:
+                raise AccountingError(
+                    "SETTLEMENT_ADVANCE_UNVERIFIED",
+                    "원전표의 거래처와 미배분 금액을 확인하세요.",
+                    409,
+                )
+            total = sum((positive(line.allocated_amount) for line in lines), Decimal(0))
+            spent = sum(
+                (line.allocated_amount for app in value.applications for line in app.lines),
+                Decimal(0),
+            )
+            if spent + total > value.unapplied_amount:
+                raise AccountingError(
+                    "SETTLEMENT_ALLOCATION_EXCEEDED", "가용 미배분액을 초과했습니다.", 409
+                )
+
+            targets = uow.obligations(kind)
+            control = control_account_ids(uow, company, kind)
+            direction = Decimal(1) if kind == "AR" else Decimal(-1)
+            party = advance.counterparty_id
+            expected = {(advance.account_id, party): total * direction}
+            for line in lines:
+                target = targets.get(company, line.target_id, journal.entry_date, lock=True)
+                if target is None:
+                    raise ResourceNotFound()
+                latest = targets.get(company, line.target_id, date.max)
+                assert latest is not None
+                check_version(target.version, line.expected_version)
+                if (
+                    target.origin_date > journal.entry_date
+                    or not target.origin_journal_id
+                    or uow.journals.reversal(company, target.origin_journal_id)
+                    or target.counterparty_id != party
+                    or target.account_id not in control
+                    or targets.has_later_correction(company, target.id, journal.entry_date)
+                    or latest.outstanding_amount != target.outstanding_amount
+                    or line.allocated_amount > target.outstanding_amount
+                ):
+                    raise AccountingError(
+                        "SETTLEMENT_TARGET_STALE",
+                        "대상의 발생일·거래처·최신 잔액을 확인하세요.",
+                        409,
+                    )
+                group = (target.account_id, party)
+                expected[group] = (
+                    expected.get(group, Decimal(0)) - line.allocated_amount * direction
+                )
+            actual: dict[tuple[UUID, UUID], Decimal] = {}
+            for entry in journal.lines:
+                if entry.counterparty_id != party or (entry.account_id, party) not in expected:
+                    raise AccountingError(
+                        "SETTLEMENT_JOURNAL_MISMATCH",
+                        "대체 전표에 다른 계정이나 거래처가 있습니다.",
+                        409,
+                    )
+                group = (entry.account_id, party)
+                actual[group] = (
+                    actual.get(group, Decimal(0)) + entry.debit_amount - entry.credit_amount
+                )
+            if actual != expected or len(journal.lines) != len(expected):
+                raise AccountingError(
+                    "SETTLEMENT_JOURNAL_MISMATCH", "대체 전표와 배분 금액이 일치하지 않습니다.", 409
+                )
+            repo.apply(value, journal_id, journal.entry_date, reason.strip(), actor.user_id, lines)
+            for line in lines:
+                targets.refresh(company, line.target_id)
+            stored = repo.get(company, resource)
+            assert stored is not None
+            repo.receipt(company, actor.user_id, command, key, digest, stored)
+            uow.governance.audit(
+                company,
+                actor.user_id,
+                command,
+                journal_id,
+                key,
+                str(spent),
+                str(spent + total),
+                datetime.now(UTC),
+            )
+            return stored
 
     @staticmethod
     def _validate_accounting(

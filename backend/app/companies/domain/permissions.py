@@ -86,6 +86,8 @@ PERMISSION_GRANTS: dict[str, tuple[str, ...]] = {
     "evidence.download_raw": (),
     "receivable.read": ("ACCOUNTANT", "REVIEWER", "VIEWER"),
     "payable.read": ("ACCOUNTANT", "REVIEWER", "VIEWER"),
+    "settlement.allocate": ("ACCOUNTANT",),
+    "settlement.reverse": ("REVIEWER",),
     "collection.record": ("ACCOUNTANT",),
     "payment.record": ("ACCOUNTANT",),
     "writeoff.request": ("ACCOUNTANT",),

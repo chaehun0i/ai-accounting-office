@@ -6,8 +6,9 @@ from decimal import Decimal
 from typing import cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import case, func, select
+from sqlalchemy import Select, case, func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.selectable import Exists
 
 from app.accounting.journals.infrastructure.models import JournalEvidenceModel, JournalModel
 from app.accounting.transactions.infrastructure.models import TransactionModel
@@ -21,6 +22,8 @@ from app.finance.settlements.infrastructure.models import (
     CollectionModel,
     PaymentAllocationModel,
     PaymentModel,
+    SettlementApplicationLineModel,
+    SettlementApplicationModel,
 )
 from app.master_data.counterparties.infrastructure.models import CounterpartyModel
 
@@ -35,18 +38,125 @@ class ObligationRepository:
         self.header_column = "collection_id" if kind == "AR" else "payment_id"
         self.date_column = "received_date" if kind == "AR" else "payment_date"
 
-    def allocated(self, company: UUID, target: UUID, as_of: date) -> Decimal:
-        return self.session.scalar(
-            select(func.coalesce(func.sum(self.allocation.allocated_amount), 0))
-            .join(self.header, getattr(self.allocation, self.header_column) == self.header.id)
+    def _posted_reversal(self, as_of: date) -> Exists:
+        # 당시 정산을 보존하고 기표된 역분개 유효일 이후에만 배분을 제외한다.
+        return (
+            select(JournalModel.id)
             .where(
-                self.allocation.company_id == company,
-                self.header.company_id == company,
-                getattr(self.allocation, self.target_column) == target,
-                self.header.status != "DRAFT",
-                getattr(self.header, self.date_column) <= as_of,
+                JournalModel.company_id == self.header.company_id,
+                JournalModel.reversal_of_id == self.header.journal_entry_id,
+                JournalModel.status == "POSTED",
+                JournalModel.entry_date >= getattr(self.header, self.date_column),
+                JournalModel.entry_date <= as_of,
             )
-        ) or Decimal("0")
+            .correlate(self.header)
+            .exists()
+        )
+
+    def correction_count_after(self, company: UUID, target: UUID, as_of: date) -> int:
+        """세무 증거의 시점에는 아직 적용되지 않은 정정 버전을 제외한다."""
+        app = SettlementApplicationModel
+        line = SettlementApplicationLineModel
+        following = (
+            self.session.scalar(
+                select(func.count(line.id))
+                .join(app, (app.id == line.application_id) & (app.company_id == line.company_id))
+                .where(
+                    line.company_id == company,
+                    getattr(line, self.target_column) == target,
+                    app.effective_date > as_of,
+                )
+            )
+            or 0
+        )
+        reversals = (
+            self.session.scalar(
+                select(func.count(JournalModel.id))
+                .join(self.header, self.header.journal_entry_id == JournalModel.reversal_of_id)
+                .join(
+                    self.allocation, getattr(self.allocation, self.header_column) == self.header.id
+                )
+                .where(
+                    JournalModel.company_id == company,
+                    self.header.company_id == company,
+                    self.allocation.company_id == company,
+                    self.header.status != "DRAFT",
+                    getattr(self.allocation, self.target_column) == target,
+                    JournalModel.status == "POSTED",
+                    JournalModel.entry_date > as_of,
+                    JournalModel.entry_date >= getattr(self.header, self.date_column),
+                )
+            )
+            or 0
+        )
+        return int(following + reversals)
+
+    def has_later_correction(self, company: UUID, target: UUID, day: date) -> bool:
+        app = SettlementApplicationModel
+        line = SettlementApplicationLineModel
+        column = getattr(line, self.target_column)
+        later_app = (
+            select(line.id)
+            .join(app, app.id == line.application_id)
+            .where(
+                line.company_id == company,
+                app.company_id == company,
+                column == target,
+                app.effective_date > day,
+            )
+        )
+        later_reversal = (
+            select(JournalModel.id)
+            .join(self.header, self.header.journal_entry_id == JournalModel.reversal_of_id)
+            .join(self.allocation, getattr(self.allocation, self.header_column) == self.header.id)
+            .where(
+                JournalModel.company_id == company,
+                self.header.company_id == company,
+                self.allocation.company_id == company,
+                getattr(self.allocation, self.target_column) == target,
+                JournalModel.status == "POSTED",
+                JournalModel.entry_date > day,
+            )
+        )
+        return self.session.scalar(select(later_app.exists() | later_reversal.exists())) is True
+
+    def _application_amounts(
+        self, company: UUID, as_of: date
+    ) -> Select[tuple[UUID | None, Decimal]]:
+        header = SettlementApplicationModel
+        line = SettlementApplicationLineModel
+        target = line.receivable_id if self.target_column == "receivable_id" else line.payable_id
+        return (
+            select(target, func.sum(line.amount))
+            .join(
+                header, (header.company_id == line.company_id) & (header.id == line.application_id)
+            )
+            .where(
+                header.company_id == company, header.effective_date <= as_of, target.is_not(None)
+            )
+            .group_by(target)
+        )
+
+    def allocated(self, company: UUID, target: UUID, as_of: date) -> Decimal:
+        projected = self._application_amounts(company, as_of).subquery()
+        applied = self.session.scalar(
+            select(projected.c[1]).where(projected.c[0] == target)
+        ) or Decimal(0)
+        return applied + (
+            self.session.scalar(
+                select(func.coalesce(func.sum(self.allocation.allocated_amount), 0))
+                .join(self.header, getattr(self.allocation, self.header_column) == self.header.id)
+                .where(
+                    self.allocation.company_id == company,
+                    self.header.company_id == company,
+                    getattr(self.allocation, self.target_column) == target,
+                    self.header.status != "DRAFT",
+                    getattr(self.header, self.date_column) <= as_of,
+                    ~self._posted_reversal(as_of),
+                )
+            )
+            or Decimal("0")
+        )
 
     def _read(self, row: ReceivableModel | PayableModel, as_of: date) -> Obligation:
         journal = self.session.scalar(
@@ -165,10 +275,14 @@ class ObligationRepository:
                     self.header.company_id == company_id,
                     self.header.status != "DRAFT",
                     getattr(self.header, self.date_column) <= as_of,
+                    ~self._posted_reversal(as_of),
                 )
                 .group_by(getattr(self.allocation, self.target_column))
             ).all()
         }
+        for target_id, amount in self.session.execute(self._application_amounts(company_id, as_of)):
+            if target_id is not None:
+                paid[target_id] = paid.get(target_id, Decimal(0)) + amount
         evidence: dict[UUID, list[UUID]] = {}
         for journal_id, evidence_id in self.session.execute(
             select(JournalEvidenceModel.journal_entry_id, JournalEvidenceModel.evidence_id).where(

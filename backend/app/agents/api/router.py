@@ -12,6 +12,7 @@ from app.accounting.api.router import Actor, CompanyScope, Container
 from app.agents.graphs.bookkeeping import HumanDecision
 from app.agents.runtime.service import AgentProposalPreview, AgentRuntime
 from app.contracts.errors import DatabaseUnavailable
+from app.finance.settlements.domain.entities import SettlementPosition
 from app.identity.auth.api.dependencies import csrf
 from app.jobs.domain.runtime import EventRead, RunRead, StepRead
 from app.tax.contracts import PreparationEvent
@@ -188,6 +189,18 @@ def resume(
         run_id,
         payload.expected_version,
         HumanDecision(decision=payload.decision),
+    )
+
+
+@router.get("/agent/queries/settlements")
+def settlements(
+    kind: Literal["AR", "AP"], as_of: date, actor: Actor, company_id: CompanyScope, service: Service
+) -> Result[list[SettlementPosition]]:
+    tool = "finance.list_collections" if kind == "AR" else "finance.list_payments"
+    return Result[list[SettlementPosition]].model_validate(
+        service.registry.execute(
+            tool, {"as_of": as_of.isoformat()}, ToolContext(actor, company_id)
+        ).model_dump()
     )
 
 

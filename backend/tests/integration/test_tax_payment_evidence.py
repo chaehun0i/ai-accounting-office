@@ -175,6 +175,8 @@ def test_payment_scope(api_client, auth_service, db_engine):
         assert escapePDF(value.encode("utf-16-be")).encode("latin1") in pages
     assert record["id"] in str(list(load_workbook(BytesIO(files["XLSX"][1]))["정산 근거"].values))
 
+    vat_base, vat_events = base, events
+
     # 법인세 검토에서도 동일한 검토자와 AI 도구, 파일 저장소를 사용한다.
     period = api_client.post(
         "/tax/periods",
@@ -222,6 +224,69 @@ def test_payment_scope(api_client, auth_service, db_engine):
 
     history = api_client.get(events, headers=headers).json()
     assert [item["download_count"] for item in history if item["format"]] == [1, 1, 1]
+
+    # 동일 VAT 사실의 취소 이후 원천 변경과 과거 파일 보존을 검증한다.
+    from tests.integration.closing_steps import reviewer as journal_reviewer
+    from tests.integration.test_journal_flow import command as journal_action
+
+    original_journal = api_client.get(
+        f"/journals/{record['journal_entry_id']}", headers=owner
+    ).json()
+    reverse = journal_action(
+        api_client, owner, original_journal, "reverse", reversal_date="2026-01-03"
+    )
+    assert reverse.status_code == 200, reverse.text
+    reversal = reverse.json()
+    independent = journal_reviewer(api_client, owner, connection)
+    for actor, action in (
+        (owner, "submit"),
+        (owner, "request-review"),
+        (independent, "approve"),
+        (owner, "post"),
+    ):
+        reply = journal_action(api_client, actor, reversal, action)
+        assert reply.status_code == 200, reply.text
+        reversal = reply.json()
+    current = api_client.get(vat_base, headers=owner).json()
+    assert current["source_digest"] != fresh["source_digest"]
+    (proof,) = current["payment_proofs"]
+    assert proof["status"] == "REVERSED"
+    assert proof["reversal_date"] == "2026-01-03"
+    assert reversal["id"] in proof["reversal_ids"]
+    assert Decimal(proof["allocated"]) == 0
+    assert Decimal(current["sales_supply"]) == Decimal(fresh["sales_supply"])
+    assert (
+        api_client.post(
+            vat_events,
+            headers={**owner, "Idempotency-Key": str(uuid4())},
+            json={"expected_digest": fresh["source_digest"], "format": "CSV"},
+        ).status_code
+        == 409
+    )
+    assert (
+        api_client.post(
+            vat_events,
+            headers={**reviewer, "Idempotency-Key": str(uuid4())},
+            json={"expected_digest": current["source_digest"]},
+        ).status_code
+        == 201
+    )
+    for fmt in ("XLSX", "PDF", "CSV"):
+        made = api_client.post(
+            vat_events,
+            headers={**owner, "Idempotency-Key": str(uuid4())},
+            json={"expected_digest": current["source_digest"], "format": fmt},
+        )
+        assert made.status_code == 201, made.text
+        current_file = api_client.get(
+            f"/tax/preparation/packages/{made.json()['id']}/download", headers=owner
+        )
+        assert current_file.status_code == 200
+        assert sha256(current_file.content).hexdigest() == made.json()["file_sha256"]
+        if fmt == "CSV":
+            assert reversal["id"].encode() in current_file.content
+        old_url, original_bytes = files[fmt]
+        assert api_client.get(old_url, headers=owner).content == original_bytes
 
 
 def invite_tax_reviewer(api_client, headers):

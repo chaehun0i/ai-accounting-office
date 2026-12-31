@@ -19,6 +19,48 @@ class TransactionSQLAlchemyUnitOfWork(MasterSQLAlchemyUnitOfWork):
         return self
 
     def reference_exists(self, company_id: UUID, kind: str, resource_id: UUID) -> bool:
+        if kind == "settlement_application_dependency":
+            from app.finance.settlements.infrastructure.models import (
+                CollectionModel,
+                PaymentModel,
+                SettlementApplicationModel,
+            )
+
+            app = SettlementApplicationModel
+            collections = select(CollectionModel.id).where(
+                CollectionModel.company_id == company_id,
+                CollectionModel.journal_entry_id == resource_id,
+            )
+            payments = select(PaymentModel.id).where(
+                PaymentModel.company_id == company_id, PaymentModel.journal_entry_id == resource_id
+            )
+            return (
+                self.session.scalar(
+                    select(app.id)
+                    .where(
+                        app.company_id == company_id,
+                        (app.journal_id == resource_id)
+                        | app.collection_id.in_(collections)
+                        | app.payment_id.in_(payments),
+                    )
+                    .limit(1)
+                )
+                is not None
+            )
+        if kind == "confirmed_settlement":
+            from app.finance.settlements.infrastructure.models import CollectionModel, PaymentModel
+
+            return any(
+                self.session.scalar(
+                    select(model.id).where(
+                        model.company_id == company_id,
+                        model.journal_entry_id == resource_id,
+                        model.status != "DRAFT",
+                    )
+                )
+                is not None
+                for model in (CollectionModel, PaymentModel)
+            )
         if kind == "inventory_issue":
             from app.accounting.journals.infrastructure.models import JournalModel
             from app.inventory.models import Movement

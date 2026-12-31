@@ -33,6 +33,8 @@ def test_real_application_tools(api_client, agent_environment):
         },
         "accounting.get_trial_balance": {"period_id": period["id"]},
         "finance.list_receivables": {"as_of": "2026-01-31"},
+        "finance.list_collections": {"as_of": "2026-01-31"},
+        "finance.list_payments": {"as_of": "2026-01-31"},
         "finance.list_payables": {"as_of": "2026-01-31"},
         "finance.get_ar_reconciliation": {"as_of": "2026-01-31"},
         "finance.get_ap_reconciliation": {"as_of": "2026-01-31"},

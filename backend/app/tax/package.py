@@ -67,7 +67,7 @@ def document(
     vat = source.period.tax_type == "VAT"
     facts = source.vat_items if vat else source.withholding_items
     # CSV는 기존 열과 행 유형을 보존한다. 지급 근거는 검증 행으로만 전달한다.
-    payment_rows = tuple(
+    payment_rows: tuple[tuple[str, ...], ...] = tuple(
         (
             str(p.fact_id),
             p.kind,
@@ -92,10 +92,12 @@ def document(
             ", ".join(map(str, p.evidence_ids)),
             ", ".join(map(str, p.reversal_ids)),
             ", ".join(p.issues),
+            str(p.reversal_date or ""),
+            " · ".join(f"{jid} / {day} / {amount}" for jid, day, amount in p.applications),
         )
         for p in source.payment_proofs
     )
-    payment_columns = (
+    payment_columns: tuple[str, ...] = (
         "사실",
         "구분",
         "보조부",
@@ -119,7 +121,13 @@ def document(
         "정산 증빙",
         "역분개",
         "검토 코드",
+        "취소 유효일",
+        "후속 배분 전표 / 적용일 / 금액",
     )
+    corrections = any(p.reversal_date or p.applications for p in source.payment_proofs)
+    if not corrections:
+        payment_rows = tuple(row[:-2] for row in payment_rows)
+        payment_columns = payment_columns[:-2]
     scope = (
         "정산 상세 권한 없음"
         if not source.payment_details_allowed
@@ -130,7 +138,7 @@ def document(
         )
     )
     metadata: tuple[tuple[str, str], ...] = (
-        ("명세 버전", "2"),
+        ("명세 버전", "3" if corrections else "2"),
         (
             "집계 범위",
             "등록된 부가세 거래" if vat else "등록된 지급 거래 · 전체 지급 모집단 미검증",
@@ -182,7 +190,7 @@ def document(
     if book:
         # 장부 검토에는 세액 열을 생성하지 않는다. 기간 흐름과 기말 잔액의 기준을 구분한다.
         metadata = (
-            ("명세 버전", "장부 1"),
+            ("명세 버전", "장부 2" if corrections else "장부 1"),
             ("범위", "기표 원장 · 미마감 포함 시 임시 자료 · 과세소득 아님"),
             *metadata[4:],
         )
@@ -202,6 +210,12 @@ def document(
                         for sheet in source.sheets
                         for row in sheet.rows
                         for label, value in zip(sheet.columns, row, strict=True)
+                    ),
+                    *(
+                        ("정산 정정", row[0], label, value)
+                        for row in payment_rows
+                        for label, value in zip(payment_columns[21:], row[21:], strict=True)
+                        if value
                     ),
                     *(("검증", c[0], c[2], c[3]) for c in checks),
                 ),
@@ -323,6 +337,15 @@ def document(
                     str(p.outstanding) if p.outstanding is not None else "미확인",
                 ),
                 ("정산 전표", str(p.payment_journal_id or ""), str(p.settlement_date or "")),
+                *(
+                    (("취소 유효일", str(p.reversal_date), ", ".join(map(str, p.reversal_ids))),)
+                    if p.reversal_date
+                    else ()
+                ),
+                *(
+                    ("후속 배분", str(jid), f"{day} / {amount}")
+                    for jid, day, amount in p.applications
+                ),
             )
         )
     # PDF는 긴 원천 식별자와 조치 문구를 별도 줄에 표시한다.

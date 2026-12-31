@@ -9,8 +9,10 @@ export type Obligation = {
 };
 export type Settlement = {
   id: string; journal_entry_id: string; settlement_date: string; total_amount: string;
-  reversal_id?: string | null; reversal_status?: string | null;
+  reversal_id?: string | null; reversal_status?: string | null; reversal_date?: string | null;
   status: string; version: number; unapplied_amount: string;
+  applications?: { id: string; journal_id: string; effective_date: string; reason: string;
+    lines: { target_id: string; allocated_amount: string }[] }[];
   allocations: { target_id: string; allocated_amount: string; expected_version: number }[];
 };
 export const financeStatus: Record<string, string> = {
@@ -32,17 +34,28 @@ export function agingLabel(due: string, asOf: string) {
 }
 
 // 초안 배분액은 기표된 현금과 구분한다. 확정 후 대상 버전은 잔액 갱신으로 달라질 수 있다.
-export function allocationReview(value: Settlement, targets: Map<string, Obligation>) {
+export function reversalEffective(value: Settlement, asOf: string) {
+  return value.status !== "DRAFT" && value.reversal_status === "POSTED" &&
+    !!value.reversal_date && value.reversal_date >= value.settlement_date && value.reversal_date <= asOf;
+}
+
+export function allocationReview(value: Settlement, targets: Map<string, Obligation>, asOf = "") {
   const draft = value.status === "DRAFT";
   const stale = draft && value.allocations.some(line =>
     targets.get(line.target_id)?.version !== line.expected_version);
-  const total = allocationSummary(value.total_amount, value.allocations.map(line => line.allocated_amount));
+  const applications = (value.applications ?? []).filter(entry => entry.effective_date <= asOf);
+  const total = allocationSummary(value.total_amount, [
+    ...value.allocations.map(line => line.allocated_amount),
+    ...applications.flatMap(entry => entry.lines.map(line => line.allocated_amount)),
+  ]);
   const messages: string[] = [];
-  if (value.reversal_id) messages.push("역분개 상태를 확인하세요. 정산 취소로 자동 처리되지 않습니다.");
+  const reversed = reversalEffective(value, asOf);
+  if (reversed) messages.push("역분개가 기표되어 기존 배분이 취소되었습니다.");
+  else if (value.reversal_id) messages.push("기준일에 취소가 반영되지 않았습니다. 역분개 기표 상태와 일자를 확인하세요.");
   if (stale) messages.push("배분 대상이 변경됐습니다. 최신 잔액 확인 후 다시 저장하세요.");
   if (draft) messages.push("배분 검토와 확정이 필요합니다.");
-  if (!draft && units(value.unapplied_amount) > 0n) messages.push("미배분액의 후속 처리 근거를 확인하세요.");
+  if (!draft && !reversed && units(total.unapplied) > 0n) messages.push("미배분액의 후속 처리 근거를 확인하세요.");
   if (value.allocations.some(line => targets.get(line.target_id)?.status === "PARTIAL"))
     messages.push("부분 정산 후 남은 잔액을 확인하세요.");
-  return { stale, messages, allocated: total.allocated };
+  return { stale, messages, allocated: reversed ? "0" : total.allocated, unapplied: reversed ? "0" : total.unapplied, reversed };
 }

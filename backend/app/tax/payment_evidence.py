@@ -47,8 +47,17 @@ def _proof(
             reverse = journals.reversal(company, journal.id)
             if reverse and reverse.entry_date <= cutoff:
                 reversals.append(reverse.id)
+    reversal = journals.reversal(company, payment.id) if payment else None
+    cancelled = (
+        header is not None
+        and header.status != "DRAFT"
+        and reversal is not None
+        and reversal.status == "POSTED"
+        and header.settlement_date <= reversal.entry_date <= cutoff
+    )
     if reversals:
         issues.append("PAYMENT_REVERSAL")
+    origin_version = None
     if target:
         if not origin or origin.status != "POSTED" or origin.entry_date > cutoff:
             issues.append("PAYMENT_PENDING")
@@ -65,12 +74,33 @@ def _proof(
         ):
             issues.append("PAYMENT_SOURCE_MISMATCH")
         repo = ObligationRepository(session, kind)
+        origin_version = max(
+            1, target.version - repo.correction_count_after(company, target.id, cutoff)
+        )
         if repo.adjusted(company, target.id, cutoff):
             issues.append("PAYMENT_ADJUSTMENT")
+    applied = tuple(
+        (item.journal_id, item.effective_date, line.allocated_amount)
+        for item in (header.applications if header else ())
+        if item.effective_date <= cutoff
+        for line in item.lines
+        if target is None or line.target_id == target.id
+    )
+    all_applied = sum(
+        (
+            line.allocated_amount
+            for item in (header.applications if header else ())
+            if item.effective_date <= cutoff
+            for line in item.lines
+        ),
+        Decimal(0),
+    )
+    if applied:
+        issues.append("PAYMENT_FOLLOWUP")
     if header:
         if header.status == "DRAFT":
             issues.append("PAYMENT_DRAFT")
-        elif header.unapplied_amount > 0:
+        elif not cancelled and header.unapplied_amount > all_applied:
             issues.append("PAYMENT_UNAPPLIED")
         if (
             not payment
@@ -94,7 +124,7 @@ def _proof(
         origin_date=target.origin_date if target else None,
         origin_amount=target.original_amount if target else None,
         origin_journal_id=target.origin_journal_id if target else None,
-        origin_version=target.version if target else None,
+        origin_version=origin_version,
         outstanding=target.outstanding_amount if target else None,
         settlement_id=header.id if header else None,
         settlement_version=header.version if header else None,
@@ -102,12 +132,26 @@ def _proof(
         payment_journal_id=header.journal_entry_id if header else None,
         payment_transaction_id=payment.source_transaction_id if payment else None,
         payment_amount=header.total_amount if header else None,
-        allocated=amount if header and header.status != "DRAFT" else None,
-        unapplied=header.unapplied_amount if header and header.status != "DRAFT" else None,
-        status=header.status if header else "OPEN",
+        allocated=(
+            Decimal(0)
+            if cancelled
+            else (amount or Decimal(0)) + sum((r[2] for r in applied), Decimal(0))
+            if header and header.status != "DRAFT" and (amount is not None or applied)
+            else None
+        ),
+        unapplied=(
+            Decimal(0)
+            if cancelled
+            else header.unapplied_amount - all_applied
+            if header and header.status != "DRAFT"
+            else None
+        ),
+        status="REVERSED" if cancelled else header.status if header else "OPEN",
         evidence_ids=tuple(sorted(payment.evidence_ids)) if payment else (),
         origin_evidence_ids=tuple(sorted(target.evidence_ids)) if target else (),
         reversal_ids=tuple(reversals),
+        reversal_date=reversal.entry_date if reversal and cancelled else None,
+        applications=applied,
         issues=tuple(dict.fromkeys(issues)),
     )
 
@@ -143,12 +187,22 @@ def linked_payments(
             if not target or target.origin_date > cutoff:
                 continue
             matched = [
-                h for h in settlements.list(company, target_id) if h.settlement_date <= cutoff
+                h
+                for h in settlements.list(company, target_id)
+                if h.settlement_date <= cutoff
+                and (
+                    any(line.target_id == target_id for line in h.allocations)
+                    or any(
+                        app.effective_date <= cutoff
+                        and any(line.target_id == target_id for line in app.lines)
+                        for app in h.applications
+                    )
+                )
             ]
             if not matched:
                 proofs.append(_proof(session, company, kind, fact, tx, target, None, None, cutoff))
             for header in matched:
-                line = next(a for a in header.allocations if a.target_id == target_id)
+                line = next((a for a in header.allocations if a.target_id == target_id), None)
                 proofs.append(
                     _proof(
                         session,
@@ -158,7 +212,7 @@ def linked_payments(
                         tx,
                         target,
                         header,
-                        line.allocated_amount,
+                        line.allocated_amount if line else None,
                         cutoff,
                     )
                 )
@@ -185,10 +239,17 @@ def linked_payments(
         resource = matches[0]
         record = settlements.get(company, resource) if resource else None
         if record and record.settlement_date <= cutoff:
-            if not record.allocations:
+            original = {line.target_id: line.allocated_amount for line in record.allocations}
+            applied_targets = {
+                line.target_id
+                for app in record.applications
+                if app.effective_date <= cutoff
+                for line in app.lines
+            }
+            if not original and not applied_targets:
                 proofs.append(_proof(session, company, kind, fact, tx, None, record, None, cutoff))
-            for line in record.allocations:
-                target = targets.get(company, line.target_id, cutoff)
+            for target_id in sorted(set(original) | applied_targets):
+                target = targets.get(company, target_id, cutoff)
                 proofs.append(
                     _proof(
                         session,
@@ -198,7 +259,7 @@ def linked_payments(
                         tx,
                         target,
                         record,
-                        line.allocated_amount,
+                        original.get(target_id),
                         cutoff,
                     )
                 )
@@ -226,5 +287,8 @@ def connect_payments(
     result.payment_proofs = tuple(proofs)
     if proofs:
         result.source_digest = digest(
-            {"tax": result.source_digest, "payments": [p.model_dump(mode="json") for p in proofs]}
+            {
+                "tax": result.source_digest,
+                "payments": [p.model_dump(mode="json", exclude_defaults=True) for p in proofs],
+            }
         )

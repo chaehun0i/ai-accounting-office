@@ -148,6 +148,28 @@ class JournalCommands:
             if command == "reverse":
                 if current.status != "POSTED" or not reason.strip() or reversal_date is None:
                     raise InvalidInput()
+                if current.reversal_of_id and uow.reference_exists(
+                    company, "confirmed_settlement", current.reversal_of_id
+                ):
+                    raise AccountingError(
+                        "SETTLEMENT_CORRECTION_REQUIRED",
+                        "정산 역분개를 다시 역분개할 수 없습니다.",
+                        409,
+                    )
+                if uow.reference_exists(company, "confirmed_settlement", current.id):
+                    require_company(uow, actor, company, "settlement.reverse")
+                    if reversal_date < current.entry_date:
+                        raise AccountingError(
+                            "SETTLEMENT_REVERSAL_DATE",
+                            "정산 전표일 이전에는 취소할 수 없습니다.",
+                            409,
+                        )
+                if uow.reference_exists(company, "settlement_application_dependency", current.id):
+                    raise AccountingError(
+                        "SETTLEMENT_APPLICATION_DEPENDENCY",
+                        "후속 배분이 연결된 전표는 정정 검토가 필요합니다.",
+                        409,
+                    )
                 if uow.journals.reversal(company, current.id):
                     raise AccountingError(
                         "REVERSAL_ALREADY_EXISTS", "이미 역분개 전표가 있습니다.", 409
@@ -316,8 +338,59 @@ class JournalCommands:
                             posted_at=now,
                         )
                         uow.governance.save_approval(replace(approval, status="CONSUMED"))
+                settlement_origin = (
+                    current.reversal_of_id
+                    if command == "post"
+                    and current.reversal_of_id
+                    and uow.reference_exists(
+                        company, "confirmed_settlement", current.reversal_of_id
+                    )
+                    else None
+                )
+                if settlement_origin:
+                    require_company(uow, actor, company, "settlement.reverse")
+                    original = uow.journals.get(company, settlement_origin)
+                    if original is None or current.entry_date < original.entry_date:
+                        raise AccountingError(
+                            "SETTLEMENT_REVERSAL_DATE",
+                            "정산 전표일 이전에는 취소할 수 없습니다.",
+                            409,
+                        )
+                    # DB에서 읽은 원전표와 역분개의 계정·거래처·차대 방향을 대조한다.
+                    expected = tuple(
+                        (
+                            line.account_id,
+                            line.counterparty_id,
+                            line.dimension_value_ids,
+                            line.credit_amount,
+                            line.debit_amount,
+                        )
+                        for line in original.lines
+                    )
+                    actual = tuple(
+                        (
+                            line.account_id,
+                            line.counterparty_id,
+                            line.dimension_value_ids,
+                            line.debit_amount,
+                            line.credit_amount,
+                        )
+                        for line in current.lines
+                    )
+                    if (
+                        original.status != "POSTED"
+                        or current.source_type != "REVERSAL"
+                        or actual != expected
+                    ):
+                        raise AccountingError(
+                            "SETTLEMENT_REVERSAL_MISMATCH",
+                            "원정산 분개와 역분개가 일치하지 않습니다.",
+                            409,
+                        )
                 if not uow.journals.update(result, current.version):
                     raise VersionConflict()
+                if settlement_origin:
+                    uow.refresh_settlement_targets(company, settlement_origin)
             uow.governance.audit(
                 company,
                 actor.user_id,

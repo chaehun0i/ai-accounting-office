@@ -169,6 +169,7 @@ _GUIDANCE = {
     "PAYMENT_PARTIAL": "기간 말 미결제 잔액을 확인하세요.",
     "PAYMENT_DRAFT": "미확정 배분은 지급 합계에 포함하지 않습니다.",
     "PAYMENT_UNAPPLIED": "배분되지 않은 입출금 잔액을 확인하세요.",
+    "PAYMENT_FOLLOWUP": "선수금·선급금 대체 전표와 후속 배분을 확인하세요.",
     "PAYMENT_REVERSAL": "역분개가 있어 정산과 잔액을 재검토해야 합니다.",
     "PAYMENT_EVIDENCE_MISSING": "수금·지급 전표 증빙을 확인하세요.",
     "PAYMENT_SOURCE_MISMATCH": "거래처·금액 또는 원거래 증빙 연결을 대조하세요.",
@@ -245,6 +246,8 @@ class PaymentProof(Input):
     evidence_ids: tuple[UUID, ...]
     origin_evidence_ids: tuple[UUID, ...]
     reversal_ids: tuple[UUID, ...]
+    reversal_date: date | None = None
+    applications: tuple[tuple[UUID, date, Decimal], ...] = ()
     issues: tuple[str, ...]
 
 
