@@ -210,6 +210,7 @@ def prepare_book(
     links = []
     vat, withholding = repo.facts(company)
     related: tuple[Vat | Withholding, ...] = (*vat, *withholding)
+    correction_proofs = []
     for fact in related:
         tx = txs.get(fact.transaction_id)
         if tx is None:
@@ -223,6 +224,8 @@ def prepare_book(
             warnings.add("PAYMENT_LINK_UNKNOWN")
         for proof in payments:
             warnings.update(proof.issues)
+            if proof.applications or proof.reversal_date:
+                correction_proofs.append(proof)
         links.append(
             (
                 str(tx.id),
@@ -240,7 +243,9 @@ def prepare_book(
             (
                 fact.id,
                 fact.revision,
-                value_digest([source_digest(tx), *[p.model_dump() for p in payments]]),
+                value_digest(
+                    [source_digest(tx), *[p.model_dump(exclude_defaults=True) for p in payments]]
+                ),
             )
         )
 
@@ -298,6 +303,7 @@ def prepare_book(
         package_source_valid=not blocked,
         source_authors=tuple(sorted(authors)),
         sheets=sheets,
+        payment_proofs=tuple(correction_proofs),
     )
     attach_assets(session, company, result)
     return result

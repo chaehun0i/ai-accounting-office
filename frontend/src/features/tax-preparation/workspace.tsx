@@ -11,6 +11,8 @@ type TaxPeriod = { id: string; tax_type: "VAT" | "WITHHOLDING" | "INCOME" | "COR
 type Check = { guidance: string; code: string; severity: string; source_id: string | null };
 import { packageAccessProblem, paymentValue, canReadSettlement, checkOrigin, requestProblem, scopeLabel, reviewRows, type Fact } from "./facts";
 type PaymentProof = {
+  reversal_date?: string | null; reversal_ids?: string[];
+  applications?: [string, string, string][];
   fact_id: string; kind: "AR" | "AP"; status: string; counterparty_id: string | null;
   origin_id: string | null; origin_date: string | null; origin_amount: string | null;
   settlement_id: string | null; settlement_date: string | null; payment_amount: string | null;
@@ -171,7 +173,11 @@ function PreparationPanel({ company, period, agent, previewDigest }: {
         : !source.payment_proofs.length ? <p>직접 연결된 정산 근거가 없습니다. 거래가 0건이라는 의미는 아닙니다.</p>
         : <><p>직접 연결된 배분만 표시합니다. 여러 행에 반복되는 정산 총액과 잔액은 합산하지 마세요.</p>
           {source.payment_proofs.map((p, i) => <details key={p.fact_id + i}>
-            <summary>{p.kind === "AR" ? "수금" : "지급"} · {p.status} · 배분 {paymentValue(p.allocated)} · 미결제 {paymentValue(p.outstanding)}</summary>
+            <summary>{p.kind === "AR" ? "수금" : "지급"} · {p.status === "REVERSED" ? "정산 취소" : p.status} · 배분 {paymentValue(p.allocated)} · 미결제 {paymentValue(p.outstanding)}</summary>
+            {p.reversal_date && <p>취소 유효일 {p.reversal_date} · {(p.reversal_ids ?? []).map(id =>
+              <Link key={id} href={`/journals#journal-${id}`}>역분개 전표 {id} </Link>)}</p>}
+            {p.applications?.map(([id, day, amount]) =>
+              <p key={id}><Link href={`/journals#journal-${id}`}>후속 배분 전표</Link> · {day} · {paymentValue(amount)}</p>)}
             <p>사실 {p.fact_id} · 거래처 {p.counterparty_id ?? "미확인"}</p>
             <p>원거래 {p.origin_id ?? "미연결"} · {p.origin_date} · {paymentValue(p.origin_amount)}</p>
             <p>정산 {p.settlement_id ?? "미연결"} · {p.settlement_date} · 총액 {paymentValue(p.payment_amount)} · 미배분 {paymentValue(p.unapplied)}</p>
