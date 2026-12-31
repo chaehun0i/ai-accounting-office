@@ -1,7 +1,7 @@
 // 금액 표현과 정산 상태, 사용자 권한에 따른 후속 행동을 확인한다.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allocationReview, allocationSummary, agingLabel, financeStatus } from "../src/features/finance/model.ts";
+import { reversalEffective, allocationReview, allocationSummary, agingLabel, financeStatus } from "../src/features/finance/model.ts";
 import { canVisit } from "../src/features/navigation/routes.ts";
 import { displayAmount } from "../src/shared/amount.ts";
 
@@ -46,4 +46,15 @@ test("초안 버전 충돌과 확정 미배분, 역분개를 구분한다", () =
   assert.equal(result.stale,false);
   assert.equal(result.allocated,"70.0000");
   assert.match(result.messages.join(" "),/역분개.*미배분/);
+});
+
+test("정산 취소는 기표된 역분개일 이후의 기준일에만 적용된다", () => {
+  const value = {
+    id: "settlement", journal_entry_id: "original", settlement_date: "2026-01-02",
+    total_amount: "80", unapplied_amount: "20", status: "UNAPPLIED",
+    version: 2, allocations: [], reversal_date: "2026-01-03", reversal_status: "POSTED",
+  };
+  assert.equal(reversalEffective(value, "2026-01-02"), false);
+  assert.equal(reversalEffective(value, "2026-01-03"), true);
+  assert.equal(reversalEffective({ ...value, reversal_status: "DRAFT" }, "2026-01-31"), false);
 });
