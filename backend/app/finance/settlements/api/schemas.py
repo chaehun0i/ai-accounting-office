@@ -73,6 +73,30 @@ class ObligationRead(BaseModel):
     opening_reference_code: str | None = None
 
 
+class ReverseSettlement(Confirm):
+    reason: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    reversal_date: date
+
+
+class Followup(Allocate):
+    journal_id: UUID
+    journal_version: int = Field(ge=1)
+    reason: str = Field(min_length=1, max_length=500, pattern=r"\S")
+
+
+class AppliedLine(BaseModel):
+    target_id: UUID
+    allocated_amount: Decimal
+
+
+class ApplicationRead(BaseModel):
+    id: UUID
+    journal_id: UUID
+    effective_date: date
+    reason: str
+    lines: list[AppliedLine]
+
+
 class SettlementRead(BaseModel):
     id: UUID
     company_id: UUID
@@ -88,6 +112,8 @@ class SettlementRead(BaseModel):
     allocations: list[AllocationInput]
     reversal_id: UUID | None
     reversal_status: str | None
+    reversal_date: date | None = None
+    applications: list[ApplicationRead] = []
 
 
 class AgingRead(BaseModel):

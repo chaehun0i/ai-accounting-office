@@ -45,6 +45,21 @@ def control_account_ids(uow: FinanceUnitOfWork, company: UUID, kind: str) -> set
     }
 
 
+def advance_account_ids(uow: FinanceUnitOfWork, company: UUID, kind: str) -> set[UUID]:
+    # 회사의 표준 선수금·선급금 연결을 사용한다. 이름이 비슷한 임의 계정은 추정하지 않는다.
+    code, category = ("2060", "LIABILITY") if kind == "AR" else ("1170", "ASSET")
+    templates = {
+        row.id
+        for row in (*LEGACY_ACCOUNTS, *PREVIOUS_ACCOUNTS, *DEFAULT_ACCOUNTS)
+        if row.account_code == code and row.account_type == category
+    }
+    return {
+        account.id
+        for account in uow.accounts.list(company)
+        if account.template_account_id in templates and account.account_type == category
+    }
+
+
 def cash_account_ids(uow: FinanceUnitOfWork, company: UUID) -> set[UUID]:
     mapping = uow.control_accounts.mapping(company, "BANK_CASH")
     return ({mapping.account_id} if mapping else set()) | {

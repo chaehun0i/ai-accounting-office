@@ -5,9 +5,12 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Request
 
 from app.accounting.api.router import Actor, CompanyScope, Container
+from app.accounting.journals.api.router import Commands
+from app.accounting.journals.api.router import read as read_journal
+from app.accounting.journals.api.schemas import JournalRead
 from app.contracts.access_errors import ResourceNotFound
 from app.contracts.errors import DatabaseUnavailable
 from app.finance.reconciliation.application.service import FinanceReports
@@ -15,9 +18,11 @@ from app.finance.settlements.api.schemas import (
     AgingRead,
     Allocate,
     Confirm,
+    Followup,
     ObligationRead,
     Recognize,
     ReconciliationRead,
+    ReverseSettlement,
     SettlementCreate,
     SettlementRead,
 )
@@ -285,4 +290,96 @@ def confirm_payments(
 ) -> SettlementRead:
     return SettlementRead.model_validate(
         asdict(service.change(actor, company_id, "AP", resource_id, payload.expected_version, key))
+    )
+
+
+@router.post(
+    "/collections/{resource_id}/applications",
+    response_model=SettlementRead,
+    dependencies=[Depends(csrf)],
+)
+def apply_collections(
+    resource_id: UUID,
+    body: Followup,
+    key: Key,
+    actor: Actor,
+    company_id: CompanyScope,
+    implementation: Service,
+) -> SettlementRead:
+    result = implementation.apply(
+        actor,
+        company_id,
+        "AR",
+        resource_id,
+        body.expected_version,
+        body.journal_id,
+        body.journal_version,
+        body.reason,
+        tuple(Allocation(**v.model_dump()) for v in body.allocations),
+        key,
+    )
+    return SettlementRead.model_validate(asdict(result))
+
+
+@router.post(
+    "/payments/{resource_id}/applications",
+    response_model=SettlementRead,
+    dependencies=[Depends(csrf)],
+)
+def apply_payments(
+    resource_id: UUID,
+    body: Followup,
+    key: Key,
+    actor: Actor,
+    company_id: CompanyScope,
+    implementation: Service,
+) -> SettlementRead:
+    result = implementation.apply(
+        actor,
+        company_id,
+        "AP",
+        resource_id,
+        body.expected_version,
+        body.journal_id,
+        body.journal_version,
+        body.reason,
+        tuple(Allocation(**v.model_dump()) for v in body.allocations),
+        key,
+    )
+    return SettlementRead.model_validate(asdict(result))
+
+
+@router.post(
+    "/collections/{resource_id}/reverse", response_model=JournalRead, dependencies=[Depends(csrf)]
+)
+@router.post(
+    "/payments/{resource_id}/reverse", response_model=JournalRead, dependencies=[Depends(csrf)]
+)
+def reverse_settlement(
+    resource_id: UUID,
+    body: ReverseSettlement,
+    request: Request,
+    key: Key,
+    actor: Actor,
+    company_id: CompanyScope,
+    implementation: Service,
+    commands: Commands,
+) -> JournalRead:
+    # 정산 스냅샷은 불변이다. 실행 트랜잭션에서 권한·기간·현재 의존성을 다시 확인한다.
+    kind = "AR" if request.scope["route"].path.startswith("/collections/") else "AP"
+    journal = implementation.confirmed_journal_for_reversal(
+        actor, company_id, kind, resource_id, body.expected_version
+    )
+    return read_journal(
+        commands.execute(
+            actor,
+            company_id,
+            journal.id,
+            "reverse",
+            journal.version,
+            key,
+            reason=body.reason,
+            reversal_date=body.reversal_date,
+            request_id=request.state.request_id,
+        )
     )

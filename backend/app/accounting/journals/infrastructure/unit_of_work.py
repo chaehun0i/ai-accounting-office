@@ -21,6 +21,19 @@ class JournalSQLAlchemyUnitOfWork(TransactionSQLAlchemyUnitOfWork):
         self.dimensions = DimensionRepository(self.session)
         return self
 
+    def refresh_settlement_targets(self, company: UUID, source_journal: UUID) -> None:
+        from app.finance.receivables.infrastructure.repository import ObligationRepository
+        from app.finance.settlements.infrastructure.repository import SettlementRepository
+
+        for kind in ("AR", "AP"):
+            store = SettlementRepository(self.session, kind)
+            resource = store.origin(company, source_journal)
+            settlement = store.get(company, resource) if resource else None
+            if settlement and settlement.status != "DRAFT":
+                targets = ObligationRepository(self.session, kind)
+                for allocation in settlement.allocations:
+                    targets.refresh(company, allocation.target_id)
+
     def lock_period(self, company_id: UUID, period_id: UUID) -> None:
         self.session.scalar(
             select(PeriodModel)

@@ -166,3 +166,52 @@ class FinanceReceiptModel(UUIDPrimaryKey, Base):
         ),
         CheckConstraint("(collection_id IS NULL) <> (payment_id IS NULL)", name="resource"),
     )
+
+
+class SettlementApplicationModel(UUIDPrimaryKey, Base):
+    """새 현금 사건 없이 기표한 선수금·선급금 대체를 원정산에 묶는다."""
+
+    __tablename__ = "settlement_applications"
+    company_id: Mapped[UUID] = mapped_column(ForeignKey("companies.id"))
+    collection_id: Mapped[UUID | None]
+    payment_id: Mapped[UUID | None]
+    journal_id: Mapped[UUID]
+    effective_date: Mapped[date]
+    reason: Mapped[str] = mapped_column(String(500))
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime]
+    __table_args__ = (
+        UniqueConstraint("company_id", "id"),
+        UniqueConstraint("company_id", "journal_id"),
+        CheckConstraint("(collection_id IS NULL) <> (payment_id IS NULL)", name="one_source"),
+        ForeignKeyConstraint(
+            ["company_id", "collection_id"], ["collections.company_id", "collections.id"]
+        ),
+        ForeignKeyConstraint(["company_id", "payment_id"], ["payments.company_id", "payments.id"]),
+        ForeignKeyConstraint(
+            ["company_id", "journal_id"], ["journal_entries.company_id", "journal_entries.id"]
+        ),
+    )
+
+
+class SettlementApplicationLineModel(UUIDPrimaryKey, Base):
+    __tablename__ = "settlement_application_lines"
+    company_id: Mapped[UUID] = mapped_column(ForeignKey("companies.id"))
+    application_id: Mapped[UUID]
+    receivable_id: Mapped[UUID | None]
+    payable_id: Mapped[UUID | None]
+    amount: Mapped[Decimal]
+    __table_args__ = (
+        CheckConstraint("(receivable_id IS NULL) <> (payable_id IS NULL)", name="one_target"),
+        CheckConstraint("amount > 0", name="positive"),
+        UniqueConstraint("application_id", "receivable_id"),
+        UniqueConstraint("application_id", "payable_id"),
+        ForeignKeyConstraint(
+            ["company_id", "application_id"],
+            ["settlement_applications.company_id", "settlement_applications.id"],
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "receivable_id"], ["receivables.company_id", "receivables.id"]
+        ),
+        ForeignKeyConstraint(["company_id", "payable_id"], ["payables.company_id", "payables.id"]),
+    )

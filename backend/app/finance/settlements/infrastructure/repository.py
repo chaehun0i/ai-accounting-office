@@ -1,21 +1,28 @@
 """수금·지급 헤더, 배분 행과 typed 멱등 영수증을 관리합니다."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.accounting.journals.infrastructure.models import JournalModel
-from app.finance.settlements.domain.entities import Allocation, Settlement
+from app.finance.settlements.domain.entities import (
+    Allocation,
+    Application,
+    AppliedAllocation,
+    Settlement,
+)
 from app.finance.settlements.infrastructure.models import (
     CollectionAllocationModel,
     CollectionModel,
     FinanceReceiptModel,
     PaymentAllocationModel,
     PaymentModel,
+    SettlementApplicationLineModel,
+    SettlementApplicationModel,
 )
 from app.intake.domain.errors import IdempotencyConflict
 
@@ -67,14 +74,17 @@ class SettlementRepository:
             )
         )
         reversal = self.session.execute(
-            select(JournalModel.id, JournalModel.status).where(
+            select(JournalModel.id, JournalModel.status, JournalModel.entry_date).where(
                 JournalModel.company_id == company_id,
                 JournalModel.reversal_of_id == row.journal_entry_id,
             )
         ).one_or_none()
+        applications = self.applications(company_id, resource_id)
         return Settlement(
+            applications=applications,
             reversal_id=reversal.id if reversal else None,
             reversal_status=reversal.status if reversal else None,
+            reversal_date=reversal.entry_date if reversal else None,
             id=row.id,
             company_id=company_id,
             journal_entry_id=row.journal_entry_id,
@@ -93,14 +103,53 @@ class SettlementRepository:
             allocations=lines,
         )
 
+    def applications(self, company: UUID, resource: UUID) -> tuple[Application, ...]:
+        app = SettlementApplicationModel
+        line = SettlementApplicationLineModel
+        is_ar = self.model is CollectionModel
+        source = app.collection_id if is_ar else app.payment_id
+        target = line.receivable_id if is_ar else line.payable_id
+        grouped: dict[UUID, tuple[SettlementApplicationModel, list[AppliedAllocation]]] = {}
+        for header, target_id, amount in self.session.execute(
+            select(app, target, line.amount)
+            .join(line, (line.company_id == app.company_id) & (line.application_id == app.id))
+            .where(app.company_id == company, source == resource, target.is_not(None))
+            .order_by(app.effective_date, app.id, target)
+        ):
+            assert target_id is not None
+            grouped.setdefault(header.id, (header, []))[1].append(
+                AppliedAllocation(target_id=target_id, allocated_amount=amount)
+            )
+        return tuple(
+            Application(
+                id=row.id,
+                journal_id=row.journal_id,
+                effective_date=row.effective_date,
+                reason=row.reason,
+                lines=tuple(lines),
+            )
+            for row, lines in grouped.values()
+        )
+
     def list(self, company: UUID, target: UUID | None = None) -> list[Settlement]:
         query = select(self.model.id).where(self.model.company_id == company)
         if target:
-            query = query.join(
-                self.line, getattr(self.line, self.header_column) == self.model.id
-            ).where(
+            line = SettlementApplicationLineModel
+            app = SettlementApplicationModel
+            is_ar = self.model is CollectionModel
+            direct = select(getattr(self.line, self.header_column)).where(
                 self.line.company_id == company, getattr(self.line, self.target_column) == target
             )
+            applied = (
+                select(app.collection_id if is_ar else app.payment_id)
+                .join(line, line.application_id == app.id)
+                .where(
+                    app.company_id == company,
+                    line.company_id == company,
+                    (line.receivable_id if is_ar else line.payable_id) == target,
+                )
+            )
+            query = query.where(or_(self.model.id.in_(direct), self.model.id.in_(applied)))
         ids = self.session.scalars(query.order_by(self.model.created_at, self.model.id))
         return [value for resource in ids if (value := self.get(company, resource)) is not None]
 
@@ -152,6 +201,53 @@ class SettlementRepository:
         assert row is not None
         row.version += 1
         row.updated_at = now
+        self.session.flush()
+
+    def application_exists(self, company: UUID, journal: UUID) -> bool:
+        app = SettlementApplicationModel
+        return (
+            self.session.scalar(
+                select(app.id).where(app.company_id == company, app.journal_id == journal)
+            )
+            is not None
+        )
+
+    def apply(
+        self,
+        value: Settlement,
+        journal: UUID,
+        day: date,
+        reason: str,
+        actor: UUID,
+        lines: tuple[Allocation, ...],
+    ) -> None:
+        is_ar = self.model is CollectionModel
+        resource = uuid4()
+        self.session.add(
+            SettlementApplicationModel(
+                id=resource,
+                company_id=value.company_id,
+                collection_id=value.id if is_ar else None,
+                payment_id=value.id if not is_ar else None,
+                journal_id=journal,
+                effective_date=day,
+                reason=reason,
+                created_by=actor,
+                created_at=datetime.now(UTC),
+            )
+        )
+        self.session.flush()
+        self.session.add_all(
+            SettlementApplicationLineModel(
+                id=uuid4(),
+                company_id=value.company_id,
+                application_id=resource,
+                receivable_id=line.target_id if is_ar else None,
+                payable_id=line.target_id if not is_ar else None,
+                amount=line.allocated_amount,
+            )
+            for line in lines
+        )
         self.session.flush()
 
     def confirm(self, value: Settlement) -> None:
