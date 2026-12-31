@@ -208,3 +208,174 @@ def test_review_draft_period_and_reversal(api_client, auth_service, kind):
     assert current["reversal_id"] == reversal.json()["id"]
     assert current["reversal_status"] == "DRAFT"
     assert api_client.get(url, headers=writer).json() == journal
+
+
+@pytest.mark.parametrize("kind", ["AR", "AP"])
+def test_posted_reversal_preserves_prior_balances(api_client, auth_service, kind):
+    from tests.integration.test_journal_flow import command
+
+    owner, writer, payload, accounts, cp, _ = finance_setup(api_client, auth_service)
+    target = make_source(api_client, owner, writer, payload, accounts, cp, kind, 100)
+    path, original = make_record(api_client, owner, writer, payload, accounts, cp, kind, 80, 60)
+    original = allocate(api_client, writer, path, original, [(target, 60)])
+    saved = confirm(api_client, writer, path, original)
+    assert saved.status_code == 200
+    original = saved.json()
+    journal_path = f"/journals/{original['journal_entry_id']}"
+    journal = api_client.get(journal_path, headers=writer).json()
+    targets = "receivables" if kind == "AR" else "payables"
+
+    def balances(day, amount, status):
+        args = {"headers": writer, "params": {"as_of": day}}
+        item = api_client.get(f"/{targets}/{target['id']}", **args).json()
+        assert Decimal(item["outstanding_amount"]) == amount
+        assert item["status"] == status
+        aging = api_client.get(f"/{targets}/aging", **args).json()
+        assert Decimal(aging["total_outstanding"]) == amount
+        report = api_client.get(f"/{targets}/reconciliation", **args).json()
+        assert report["status"] == "MATCHED"
+        assert Decimal(report["gl_amount"]) == amount
+
+    balances("2026-01-02", 40, "PARTIAL")
+
+    def request_reverse(actor, day, key=None, version=original["version"]):
+        return api_client.post(
+            f"/{path}/{original['id']}/reverse",
+            headers={**actor, "Idempotency-Key": key or str(uuid4())},
+            json={"expected_version": version, "reason": "확정 정산 취소", "reversal_date": day},
+        )
+
+    assert request_reverse(writer, "2026-01-03").status_code == 403
+    assert request_reverse(owner, "2026-01-03", version=original["version"] + 1).status_code == 409
+    early = request_reverse(owner, "2026-01-01")
+    assert early.json()["code"] == "SETTLEMENT_REVERSAL_DATE"
+    key = str(uuid4())
+    created = request_reverse(owner, "2026-01-03", key)
+    assert created.status_code == 200, created.text
+    reverse = created.json()
+    assert request_reverse(owner, "2026-01-03", key).json() == reverse
+    duplicate = command(api_client, owner, journal, "reverse", reversal_date="2026-01-04")
+    assert duplicate.status_code == 409
+    balances("2026-01-03", 40, "PARTIAL")
+    for action in ("submit", "request-review"):
+        reply = command(api_client, owner, reverse, action)
+        assert reply.status_code == 200, reply.text
+        reverse = reply.json()
+    assert command(api_client, owner, reverse, "approve").status_code == 403
+    from tests.integration.closing_steps import reviewer
+
+    checker = reviewer(api_client, owner, _)
+    approved = command(api_client, checker, reverse, "approve")
+    assert approved.status_code == 200, approved.text
+    posted = command(api_client, owner, approved.json(), "post")
+    assert posted.status_code == 200, posted.text
+    balances("2026-01-02", 40, "PARTIAL")
+    balances("2026-01-03", 100, "OPEN")
+    header = api_client.get(f"/{path}/{original['id']}", headers=writer).json()
+    assert header["allocations"] == original["allocations"]
+    assert header["version"] == original["version"]
+    assert header["reversal_date"] == "2026-01-03"
+    assert header["reversal_status"] == "POSTED"
+    assert api_client.get(journal_path, headers=writer).json() == journal
+    second = command(api_client, owner, posted.json(), "reverse", reversal_date="2026-01-04")
+    assert second.json()["code"] == "SETTLEMENT_CORRECTION_REQUIRED"
+
+
+@pytest.mark.parametrize("kind", ["AR", "AP"])
+def test_followup_applies_only_approved_advance_transfer(api_client, auth_service, kind):
+    from tests.integration.test_journal_flow import command
+
+    c = api_client
+    owner, writer, payload, accounts, cp, _ = finance_setup(c, auth_service)
+    targets = "receivables" if kind == "AR" else "payables"
+    control = accounts["매출채권" if kind == "AR" else "매입채무"]
+    advance = accounts["선수금" if kind == "AR" else "선급금"]
+    cash = accounts["보통예금"]
+    incoming, outgoing = (
+        ("debit_amount", "credit_amount") if kind == "AR" else ("credit_amount", "debit_amount")
+    )
+    first = make_source(c, owner, writer, payload, accounts, cp, kind, 100)
+    second = make_source(c, owner, writer, payload, accounts, cp, kind, 100)
+    original = post_journal(
+        c,
+        owner,
+        writer,
+        payload,
+        [
+            {"account_id": cash, incoming: "80"},
+            {"account_id": advance, outgoing: "80", "counterparty_id": cp},
+        ],
+    )
+    path, header = create_settlement(c, writer, original, kind, 80)
+    saved = confirm(c, writer, path, header)
+    assert saved.status_code == 200, saved.text
+    header = saved.json()
+    day = "2026-01-03"
+
+    def transfer(account):
+        return post_journal(
+            c,
+            owner,
+            writer,
+            {**payload, "entry_date": day},
+            [
+                {"account_id": account, incoming: "70", "counterparty_id": cp},
+                {"account_id": control, outgoing: "70", "counterparty_id": cp},
+            ],
+        )
+
+    bad = transfer(cash)
+    journal = transfer(advance)
+    url = f"/{path}/{header['id']}/applications"
+    data = dict(
+        expected_version=header["version"],
+        journal_id=journal["id"],
+        journal_version=journal["version"],
+        reason="선수금·선급금 적용",
+        allocations=[
+            dict(target_id=first["id"], expected_version=first["version"], allocated_amount="40"),
+            dict(target_id=second["id"], expected_version=second["version"], allocated_amount="30"),
+        ],
+    )
+
+    def apply(body, key=None, actor=writer):
+        return c.post(url, headers={**actor, "Idempotency-Key": key or str(uuid4())}, json=body)
+
+    assert (
+        apply({**data, "journal_id": bad["id"], "journal_version": bad["version"]}).status_code
+        == 409
+    )
+    assert apply(data, actor={**writer, "X-Company-ID": str(uuid4())}).status_code in (403, 404)
+    assert not c.get(f"/{path}/{header['id']}", headers=writer).json()["applications"]
+    key = str(uuid4())
+    ok = apply(data, key)
+    assert ok.status_code == 200, ok.text
+    assert apply(data, key).json() == ok.json()
+    assert apply(data).json()["code"] == "SETTLEMENT_APPLICATION_EXISTS"
+    assert ok.json()["allocations"] == []
+    assert Decimal(ok.json()["unapplied_amount"]) == 80
+    assert ok.json()["applications"][0]["journal_id"] == journal["id"]
+    for target, expected in ((first, 60), (second, 70)):
+        for date, balance in (("2026-01-02", 100), (day, expected)):
+            row = c.get(f"/{targets}/{target['id']}", headers=writer, params={"as_of": date}).json()
+            assert Decimal(row["outstanding_amount"]) == balance
+    # 잘못된 대체 전표만 별도로 취소하여 후속 배분의 GL 대사를 확인한다.
+    reversal = command(c, owner, bad, "reverse", reversal_date=day).json()
+    from tests.integration.closing_steps import reviewer
+
+    checker = reviewer(c, owner, _)
+    for actor, action in (
+        (owner, "submit"),
+        (owner, "request-review"),
+        (checker, "approve"),
+        (owner, "post"),
+    ):
+        reply = command(c, actor, reversal, action)
+        assert reply.status_code == 200, reply.text
+        reversal = reply.json()
+    report = c.get(f"/{targets}/reconciliation", headers=writer, params={"as_of": day}).json()
+    assert report["status"] == "MATCHED"
+    assert Decimal(report["gl_amount"]) == 130
+    for origin in (original, journal):
+        blocked = command(c, owner, origin, "reverse", reversal_date=day)
+        assert blocked.json()["code"] == "SETTLEMENT_APPLICATION_DEPENDENCY"
