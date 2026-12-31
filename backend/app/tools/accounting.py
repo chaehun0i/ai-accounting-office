@@ -25,6 +25,7 @@ from app.finance.receivables.domain.entities import Obligation
 from app.finance.reconciliation.application.service import FinanceReports
 from app.finance.reconciliation.domain.reports import Reconciliation
 from app.finance.settlements.application.service import FinanceService
+from app.finance.settlements.domain.entities import SettlementPosition
 from app.reporting.cash_flow.service import CashFlowService
 from app.reporting.financial_statements.application.service import StatementService
 from app.tools.contracts import (
@@ -127,6 +128,13 @@ def build_registry(
             as_of=q.as_of, data=finance.list(context.principal, context.company_id, kind, q.as_of)
         )
 
+    def settlement(context: ToolContext, payload: BaseModel, kind: str) -> BaseModel:
+        q = cast(AsOfInput, payload)
+        return Result[list[SettlementPosition]](
+            as_of=q.as_of,
+            data=finance.positions(context.principal, context.company_id, kind, q.as_of),
+        )
+
     def reconciliation(context: ToolContext, payload: BaseModel, kind: str) -> BaseModel:
         q = cast(AsOfInput, payload)
         return Result[Reconciliation](
@@ -217,6 +225,22 @@ def build_registry(
             AsOfInput,
             Result[list[Obligation]],
             lambda c, p: obligation(c, p, "AP"),
+        ),
+        ToolDefinition(
+            "finance.list_collections",
+            "기준일의 수금 취소, 후속 배분과 남은 미배분액을 조회합니다.",
+            "receivable.read",
+            AsOfInput,
+            Result[list[SettlementPosition]],
+            lambda c, p: settlement(c, p, "AR"),
+        ),
+        ToolDefinition(
+            "finance.list_payments",
+            "기준일의 지급 취소, 후속 배분과 남은 미배분액을 조회합니다.",
+            "payable.read",
+            AsOfInput,
+            Result[list[SettlementPosition]],
+            lambda c, p: settlement(c, p, "AP"),
         ),
         ToolDefinition(
             "finance.get_ar_reconciliation",
