@@ -61,6 +61,50 @@ class TransactionSQLAlchemyUnitOfWork(MasterSQLAlchemyUnitOfWork):
                 is not None
                 for model in (CollectionModel, PaymentModel)
             )
+        if kind == "inventory_return_dependency":
+            from sqlalchemy.orm import aliased
+
+            from app.inventory.models import Movement
+
+            original = aliased(Movement)
+            return (
+                self.session.scalar(
+                    select(Movement.id)
+                    .join(original, Movement.original_move_id == original.id)
+                    .where(
+                        Movement.company_id == company_id,
+                        original.company_id == company_id,
+                        (original.source_id == resource_id)
+                        | (original.journal_id == resource_id)
+                        | (Movement.source_id == resource_id)
+                        | (Movement.journal_id == resource_id),
+                    )
+                    .limit(1)
+                )
+                is not None
+            )
+        if kind == "inventory_transfer_dependency":
+            from app.inventory.models import Movement, Transfer
+
+            return (
+                self.session.scalar(
+                    select(Transfer.id)
+                    .join(
+                        Movement,
+                        (Movement.company_id == Transfer.company_id)
+                        & (Movement.item_id == Transfer.item_id)
+                        & (Movement.warehouse_id == Transfer.from_warehouse_id)
+                        & (Movement.occurred_on <= Transfer.occurred_on),
+                    )
+                    .where(
+                        Transfer.company_id == company_id,
+                        Transfer.approved_at.is_not(None),
+                        (Movement.source_id == resource_id) | (Movement.journal_id == resource_id),
+                    )
+                    .limit(1)
+                )
+                is not None
+            )
         if kind == "inventory_issue":
             from app.accounting.journals.infrastructure.models import JournalModel
             from app.inventory.models import Movement
@@ -70,7 +114,9 @@ class TransactionSQLAlchemyUnitOfWork(MasterSQLAlchemyUnitOfWork):
                 select(Movement).where(
                     Movement.company_id == company_id,
                     Movement.journal_id == resource_id,
-                    Movement.kind == "ISSUE",
+                    Movement.kind.in_(
+                        ("ISSUE", "COUNT_LOSS", "SCRAP", "SHRINKAGE", "SALES_RETURN")
+                    ),
                 )
             )
             if not move:

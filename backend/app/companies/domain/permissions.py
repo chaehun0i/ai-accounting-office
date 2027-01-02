@@ -13,6 +13,10 @@ ROLES = {
 
 PERMISSION_GRANTS: dict[str, tuple[str, ...]] = {
     "inventory.read": ("OWNER", "ADMIN", "ACCOUNTANT", "REVIEWER", "AUDITOR"),
+    "inventory.transfer.approve": ("REVIEWER",),
+    "inventory.uom.approve": ("REVIEWER",),
+    "inventory.count": ("ACCOUNTANT",),
+    "inventory.adjust": ("REVIEWER",),
     "inventory.manage": ("ACCOUNTANT",),
     "asset.read": ("OWNER", "ADMIN", "ACCOUNTANT", "REVIEWER", "AUDITOR"),
     "asset.manage": ("OWNER", "ACCOUNTANT"),
