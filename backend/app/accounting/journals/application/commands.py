@@ -170,6 +170,18 @@ class JournalCommands:
                         "후속 배분이 연결된 전표는 정정 검토가 필요합니다.",
                         409,
                     )
+                if any(
+                    uow.reference_exists(company, kind, current.id)
+                    for kind in (
+                        "inventory_transfer_dependency",
+                        "inventory_return_dependency",
+                    )
+                ):
+                    raise AccountingError(
+                        "INVENTORY_TRANSFER_DEPENDENCY",
+                        "승인된 이동의 수불 원천은 별도 조정이 필요합니다.",
+                        409,
+                    )
                 if uow.journals.reversal(company, current.id):
                     raise AccountingError(
                         "REVERSAL_ALREADY_EXISTS", "이미 역분개 전표가 있습니다.", 409
@@ -387,6 +399,19 @@ class JournalCommands:
                             "원정산 분개와 역분개가 일치하지 않습니다.",
                             409,
                         )
+                if (
+                    command == "post"
+                    and current.reversal_of_id
+                    and any(
+                        uow.reference_exists(company, kind, current.reversal_of_id)
+                        for kind in ("inventory_transfer_dependency", "inventory_return_dependency")
+                    )
+                ):
+                    raise AccountingError(
+                        "INVENTORY_TRANSFER_DEPENDENCY",
+                        "승인된 이동의 수불 원천은 별도 조정이 필요합니다.",
+                        409,
+                    )
                 if not uow.journals.update(result, current.version):
                     raise VersionConflict()
                 if settlement_origin:

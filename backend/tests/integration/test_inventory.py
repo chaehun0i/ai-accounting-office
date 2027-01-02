@@ -3,6 +3,8 @@
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
+
 from tests.integration.closing_steps import close_period, reviewer
 from tests.integration.test_business_document_concurrency import (
     isolated_document_client as isolated_document_client,
@@ -272,6 +274,142 @@ def test_inventory_month(isolated_document_client):
         404,
     )
     # 테스트 회사의 회계 담당자에게 세무 조회를 부여하고 재고 권한만 회수한다.
+    # 동일 원가계정 안에서 이동해도 회사 합계와 GL은 그대로다.
+    destination = send("/warehouses", {"code": "SAT", "name": "보조 창고"}, "sat").json()
+    conversion = c.post(
+        "/inventory/uom-conversions",
+        headers={**review, "Idempotency-Key": "pack"},
+        json={
+            "item_id": item.json()["id"],
+            "from_unit": "묶음",
+            "factor": "2",
+            "effective_from": "2026-01-01",
+        },
+    )
+    assert conversion.status_code == 201, conversion.text
+    move = {
+        "item_id": item.json()["id"],
+        "from_warehouse_id": warehouse.json()["id"],
+        "to_warehouse_id": destination["id"],
+        "occurred_on": "2026-01-04",
+        "input_quantity": "1",
+        "input_unit": "묶음",
+        "reason": "보조 창고 보충",
+    }
+    assert send("/inventory/transfers", {**move, "input_quantity": "4"}, "short").status_code == 409
+    assert send(
+        "/inventory/transfers", {**move, "to_warehouse_id": warehouse.json()["id"]}, "same"
+    ).is_error
+    assert (
+        send(
+            "/inventory/transfers", {**move, "to_warehouse_id": str(uuid4())}, "foreign"
+        ).status_code
+        == 404
+    )
+    requested = send("/inventory/transfers", move, "transfer")
+    assert requested.status_code == 201, requested.text
+    assert send("/inventory/transfers", move, "transfer").json() == requested.json()
+    competing = send("/inventory/transfers", move, "competing")
+    assert competing.status_code == 201, competing.text
+    assert Decimal(report()["balances"][0]["closing"]) == 5
+
+    def approve_move(index):
+        resource = (requested, competing)[index].json()["id"]
+        return c.post(
+            f"/inventory/transfers/{resource}/approve",
+            headers={**review, "Idempotency-Key": f"move-approval-{index}"},
+            json={"expected_version": 1},
+        )
+
+    attempts = parallel(approve_move)
+    assert sorted(res.status_code for res in attempts) == [200, 409], [r.text for r in attempts]
+    approved = next(res.json() for res in attempts if res.status_code == 200)
+    assert Decimal(approved["quantity"]) == 2 and Decimal(approved["amount"]) == 200
+    assert approved["layers"][0]["origin_id"] == r.json()["id"]
+    current = report()
+    assert {row["warehouse"]: Decimal(row["closing"]) for row in current["balances"]} == {
+        "MAIN": 3,
+        "SAT": 2,
+    }
+    assert Decimal(current["checks"][0]["difference"]) == 0
+    old = c.get(
+        "/inventory/valuation", params={**params, "end": "2026-01-03"}, headers=writer
+    ).json()
+    assert len(old["balances"]) == 1 and Decimal(old["balances"][0]["closing_amount"]) == 500
+    assert any(sheet["title"] == "재고 창고 이동" for sheet in tax_report()["sheets"])
+    assert tax_report()["source_digest"] != current_tax["source_digest"]
+
+    from tests.integration.test_intake_api import upload
+
+    intake = upload(c, writer)
+    evidence = connection.scalar(
+        text("SELECT evidence_id FROM import_evidences WHERE import_id=:id"), {"id": intake["id"]}
+    )
+    connection.commit()
+    count_data = {
+        "item_id": item.json()["id"],
+        "warehouse_id": destination["id"],
+        "occurred_on": "2026-01-05",
+        "kind": "SHRINKAGE",
+        "counted_quantity": "1",
+        "evidence_id": str(evidence),
+        "reason": "실사에서 한 개 부족 확인",
+    }
+    count = send("/inventory-counts", count_data, "count")
+    assert count.status_code == 201, count.text
+    assert Decimal(count.json()["variance"]) == -1
+    assert Decimal(count.json()["book_amount"]) == 200
+    approved_count = c.post(
+        f"/inventory-counts/{count.json()['id']}/approve",
+        headers={**review, "Idempotency-Key": "review-loss"},
+        json={"expected_version": 1, "expense_account_id": expense},
+    )
+    assert approved_count.status_code == 200, approved_count.text
+    before_post = report()
+    assert Decimal(before_post["checks"][0]["amount"]) == 500
+    adjustment = c.get("/journals/" + approved_count.json()["journal_id"], headers=writer).json()
+    for actor, state in [
+        (writer, "submit"),
+        (writer, "request-review"),
+        (owner, "approve"),
+        (owner, "post"),
+    ]:
+        changed = command(c, actor, adjustment, state)
+        assert changed.status_code == 200, changed.text
+        adjustment = changed.json()
+    after_post = report()
+    assert Decimal(after_post["checks"][0]["amount"]) == 400
+    assert Decimal(after_post["checks"][0]["difference"]) == 0
+    after_count_tax = tax_report()
+    assert any(sheet["title"] == "재고 실사·조정" for sheet in after_count_tax["sheets"])
+    assert after_count_tax["source_digest"] != current_tax["source_digest"]
+    unreviewed = c.post(
+        tax_path + "/events",
+        headers={**owner, "Idempotency-Key": "adjusted-before-review"},
+        json={"expected_digest": after_count_tax["source_digest"], "format": "XLSX"},
+    )
+    assert unreviewed.status_code == 409, unreviewed.text
+    reviewed = c.post(
+        tax_path + "/events",
+        headers={**checker, "Idempotency-Key": "adjusted-review"},
+        json={"expected_digest": after_count_tax["source_digest"]},
+    )
+    assert reviewed.status_code == 201, reviewed.text
+    for fmt in ("XLSX", "CSV", "PDF"):
+        package = tax_create(
+            tax_path + "/events", expected_digest=after_count_tax["source_digest"], format=fmt
+        )
+        path_for_file = f"/tax/preparation/packages/{package['id']}/download"
+        data = c.get(path_for_file, headers=owner)
+        assert data.status_code == 200, data.text
+        if fmt == "XLSX":
+            workbook = load_workbook(BytesIO(data.content))
+            assert "재고 창고 이동" in workbook
+            assert adjustment["id"] in list(workbook["재고 실사·조정"].values)[1]
+        elif fmt == "CSV":
+            assert adjustment["id"].encode() in data.content
+        else:
+            assert data.content.startswith(b"%PDF")
     connection.execute(
         text(
             "INSERT INTO role_permissions (role_code, permission_code) VALUES "
@@ -294,3 +432,193 @@ def test_inventory_month(isolated_document_client):
     assert not any(s["title"].startswith("재고 ") for s in limited.json()["sheets"])
     close_period(c, owner, writer, review, period)
     assert send(path, receipt, "locked").json()["code"] == "PERIOD_NOT_OPEN"
+
+
+@pytest.mark.parametrize("purchase", [True, False], ids=["purchase-return", "sales-return"])
+def test_inventory_return_keeps_financial_and_stock_postings_separate(
+    isolated_document_client, purchase
+):
+    from sqlalchemy import text
+
+    from tests.integration.test_business_documents import body, create, note_payload, transition
+    from tests.integration.test_intake_api import upload
+
+    c, (owner, writer, payload, accounts, counterparty, connection) = isolated_document_client
+
+    def account(code, kind):
+        res = c.post(
+            "/accounts",
+            headers=writer,
+            json={"account_code": code, "account_name": code, "account_type": kind},
+        )
+        assert res.status_code == 201, res.text
+        return res.json()["id"]
+
+    asset = account("RETURN-STOCK", "ASSET")
+    expense = account("RETURN-COST", "EXPENSE")
+    revenue = account("RETURN-REVENUE", "REVENUE")
+    control = accounts["매입채무" if purchase else "매출채권"]
+    warehouse = create(c, writer, "/warehouses", {"code": "MAIN", "name": "본점"})
+    item = create(
+        c,
+        writer,
+        "/inventory/items",
+        {
+            "code": "SKU",
+            "name": "상품",
+            "unit": "개",
+            "method": "FIFO",
+            "inventory_account_id": asset,
+            "cost_account_id": expense,
+        },
+    )
+    shipment = {"item_id": item["id"], "warehouse_id": warehouse["id"], "quantity": "5"}
+    invoice_path = "/purchase-invoices" if purchase else "/sales-invoices"
+    invoice_data = body(counterparty, "INV", "100", "0")
+    invoice_data["lines"][0].update(quantity="5", unit_price="20")
+
+    def approve(path, data):
+        draft = create(c, writer, path, data)
+        submitted = transition(c, writer, path, draft, "submit")
+        assert submitted.status_code == 200, submitted.text
+        result = transition(c, owner, path, submitted.json(), "approve")
+        assert result.status_code == 200, result.text
+        return result.json()
+
+    def post_doc(document, lines):
+        return post_journal(
+            c,
+            owner,
+            writer,
+            {
+                **payload,
+                "entry_date": document["accounting_date"],
+                "source_type": "TRANSACTION",
+                "source_transaction_id": document["transaction_id"],
+            },
+            lines,
+        )
+
+    def apply_cost(journal_id):
+        value = c.get("/journals/" + journal_id, headers=writer).json()
+        for actor, action in (
+            (writer, "submit"),
+            (writer, "request-review"),
+            (owner, "approve"),
+            (owner, "post"),
+        ):
+            response = command(c, actor, value, action)
+            assert response.status_code == 200, response.text
+            value = response.json()
+        return value
+
+    invoice = approve(invoice_path, invoice_data)
+    lines = (
+        [
+            {"account_id": asset, "debit_amount": "100"},
+            {"account_id": control, "credit_amount": "100", "counterparty_id": counterparty},
+        ]
+        if purchase
+        else [
+            {"account_id": control, "debit_amount": "100", "counterparty_id": counterparty},
+            {"account_id": revenue, "credit_amount": "100"},
+        ]
+    )
+    if not purchase:
+        # 단일 원가층 입고를 먼저 기표하여 반품이 같은 원가를 복원하는지 검증한다.
+        buy = post_journal(
+            c,
+            owner,
+            writer,
+            payload,
+            [
+                {"account_id": asset, "debit_amount": "100"},
+                {"account_id": accounts["현금및현금성자산"], "credit_amount": "100"},
+            ],
+        )
+        create(
+            c,
+            writer,
+            "/inventory/movements",
+            {
+                **shipment,
+                "kind": "RECEIPT",
+                "source_id": buy["id"],
+                "expected_version": buy["version"],
+            },
+        )
+
+    posted = post_doc(invoice, lines)
+    original = create(
+        c,
+        writer,
+        "/inventory/movements",
+        {
+            **shipment,
+            "kind": "RECEIPT" if purchase else "ISSUE",
+            "source_id": posted["id"],
+            "expected_version": posted["version"],
+        },
+    )
+    if not purchase:
+        apply_cost(original["journal_id"])
+    intake = upload(c, writer)
+    evidence = connection.scalar(
+        text("SELECT evidence_id FROM import_evidences WHERE import_id=:id"), {"id": intake["id"]}
+    )
+    note_data = note_payload(counterparty, invoice, "CN", "100", "0")
+    note_data.update(
+        original_document_type="PURCHASE_INVOICE" if purchase else "SALES_INVOICE",
+        issue_date="2026-01-03",
+        accounting_date="2026-01-03",
+        evidence_id=str(evidence),
+    )
+    note_data["lines"][0].update(quantity="5", unit_price="20")
+    note = approve("/credit-notes", note_data)
+    credit = post_doc(
+        note,
+        [
+            {**lines[1], "debit_amount": lines[1]["credit_amount"], "credit_amount": "0"},
+            {**lines[0], "credit_amount": lines[0]["debit_amount"], "debit_amount": "0"},
+        ],
+    )
+    request = {
+        "original_move_id": original["id"],
+        "note_id": note["id"],
+        "source_id": credit["id"],
+        "expected_version": note["version"],
+    }
+    returned = create(c, writer, "/inventory/returns", request)
+    assert returned["kind"] == ("PURCHASE_RETURN" if purchase else "SALES_RETURN")
+    assert Decimal(returned["amount"]) == 100
+    assert (
+        c.post(
+            "/inventory/returns",
+            headers={**writer, "Idempotency-Key": "other-return"},
+            json=request,
+        ).status_code
+        == 409
+    )
+
+    def at(end):
+        res = c.get(
+            "/inventory/valuation",
+            headers=writer,
+            params={
+                "start": "2026-01-01",
+                "end": end,
+            },
+        )
+        assert res.status_code == 200, res.text
+        return res.json()
+
+    assert Decimal(at("2026-01-02")["balances"][0]["closing"]) == (5 if purchase else 0)
+    if not purchase:
+        assert Decimal(at("2026-01-03")["balances"][0]["closing"]) == 0
+        apply_cost(returned["journal_id"])
+    else:
+        assert returned["journal_id"] == credit["id"]
+    result = at("2026-01-03")
+    assert Decimal(result["balances"][0]["closing"]) == (0 if purchase else 5)
+    assert Decimal(result["checks"][0]["difference"]) == 0
+    assert not result["issues"]

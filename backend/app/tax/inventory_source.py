@@ -14,7 +14,12 @@ INVENTORY_READ = frozenset({"inventory.read", "journal.read", "ledger.read"})
 BALANCES = "재고 수불·평가"
 MOVEMENTS = "재고 전표 근거"
 RECONCILIATION = "재고 GL 대사"
-INVENTORY_SHEETS = frozenset({BALANCES, MOVEMENTS, RECONCILIATION})
+OPERATIONS = {
+    "재고 창고 이동": "transfers",
+    "재고 실사·조정": "counts",
+    "재고 반품 근거": "returns",
+}
+INVENTORY_SHEETS = frozenset({BALANCES, MOVEMENTS, RECONCILIATION, *OPERATIONS})
 
 
 def restrict_inventory(source: Preparation, permissions: tuple[str, ...]) -> None:
@@ -130,4 +135,104 @@ def attach_inventory(session: Session, company: UUID, source: Preparation) -> No
             rows=rows("checks", ("account", "amount", "gl", "difference")),
         ),
     )
+    operation_fields = (
+        (
+            "재고 창고 이동",
+            "transfers",
+            (
+                "id",
+                "day",
+                "item_id",
+                "from_warehouse_id",
+                "to_warehouse_id",
+                "quantity",
+                "approved_by",
+                "reason",
+                "evidence_id",
+                "status",
+                "layers",
+            ),
+            (
+                "이동 ID",
+                "이동일",
+                "품목 ID",
+                "출발 창고",
+                "도착 창고",
+                "기준 수량",
+                "승인자",
+                "사유",
+                "증빙 ID",
+                "상태",
+                "원가층",
+            ),
+        ),
+        (
+            "재고 실사·조정",
+            "counts",
+            (
+                "id",
+                "day",
+                "item_id",
+                "warehouse_id",
+                "book_quantity",
+                "book_amount",
+                "counted_quantity",
+                "variance",
+                "reason",
+                "evidence_id",
+                "journal_id",
+                "status",
+            ),
+            (
+                "실사 ID",
+                "실사일",
+                "품목 ID",
+                "창고 ID",
+                "장부 수량",
+                "장부 금액",
+                "실재 수량",
+                "차이",
+                "사유",
+                "증빙 ID",
+                "조정 전표",
+                "상태",
+            ),
+        ),
+    )
+    for title, section, keys, columns in operation_fields:
+        if report.get(section):
+            source.sheets += (Sheet(title=title, columns=columns, rows=rows(section, keys)),)
+    returns = [entry for entry in report["rows"] if entry.get("note_id")]
+    if returns:
+        source.sheets += (
+            Sheet(
+                title="재고 반품 근거",
+                columns=(
+                    "수불 ID",
+                    "유형",
+                    "원수불",
+                    "정정 문서",
+                    "재고 전표",
+                    "수량",
+                    "장부 금액",
+                    "상태",
+                ),
+                rows=tuple(
+                    tuple(
+                        str(entry[key])
+                        for key in (
+                            "id",
+                            "kind",
+                            "original_move_id",
+                            "note_id",
+                            "journal",
+                            "quantity",
+                            "amount",
+                            "status",
+                        )
+                    )
+                    for entry in returns
+                ),
+            ),
+        )
     source.source_digest = value_digest((source.source_digest, report["digest"]))

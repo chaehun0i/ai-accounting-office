@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authenticatedRequest } from "@/features/auth/session";
 import type { Company } from "@/features/companies/selection-state";
+import { InventoryOperations } from "./inventory-operations";
 import { journalLink, periodLink } from "@/features/reporting/journey";
 
 type Period = { id:string; start_date:string; end_date:string; status:string };
@@ -14,7 +15,9 @@ type Report = {
   digest:string; issues:string[];
   layers: {item:string;warehouse:string;layer:number;quantity:string;amount:string}[];
   balances: { name:string; item:string; warehouse:string; method:string; unit:string; opening:string; opening_amount:string; received:string; received_amount:string; issued:string; issued_amount:string; closing:string; closing_amount:string }[];
-  rows: { id:string; item:string; warehouse:string; day:string; kind:string; quantity:string; amount:string; status:string; journal:string; source:string; evidence:string[]; transaction:string|null }[];
+  rows: { id:string; item:string; warehouse:string; day:string; kind:string; quantity:string; amount:string; status:string; journal:string|null; source:string|null; evidence:string[]; transaction:string|null }[];
+  transfers?: {id:string; day:string; quantity:string; status:string; reason:string}[];
+  counts?: {id:string; day:string; variance:string; status:string; reason:string}[];
   checks: {account:string; amount:string; gl:string; difference:string}[];
 };
 const explain = (e:unknown) => e instanceof Error ? e.message : "재고 원천과 권한을 확인하세요.";
@@ -31,7 +34,7 @@ export function InventoryWorkspace({company,agent=false}:{company:Company;agent?
   },[company.id]);
   const period=periods.find(p=>p.id===id);
   return <section className="panel"><h2>{agent?"재고 잔액·대사 조회":"재고 수불부"}</h2>
-    <p>기표된 전표만 잔액에 반영합니다. 출고 초안은 독립 승인·기표 전까지 같은 품목과 창고의 다음 수불을 보류합니다.</p>
+    <p>독립 승인된 창고 이동과 기표된 재고 전표를 잔액에 반영합니다. 출고 초안은 독립 승인·기표 전까지 같은 품목과 창고의 다음 수불을 보류합니다.</p>
     <label>회계기간<select value={id} onChange={e=>select(e.target.value)}>
       <option value="">기간 선택</option>{periods.map(p=><option key={p.id} value={p.id}>{p.start_date} ~ {p.end_date} · {p.status}</option>)}
     </select></label>
@@ -57,9 +60,9 @@ function Ledger({company,period,agent}:{company:Company;period:Period;agent:bool
     Promise.all([
       agent?authenticatedRequest<{data:Report}>("/agent/queries/inventory?"+query,{headers}).then(r=>r.data)
         :authenticatedRequest<Report>("/inventory/valuation?"+query,{headers}),
-      canWrite?authenticatedRequest<Master[]>("/inventory/items",{headers}):[],
-      canWrite?authenticatedRequest<Master[]>("/warehouses",{headers}):[],
-      canWrite?authenticatedRequest<Account[]>("/accounts",{headers}):[],
+      !agent?authenticatedRequest<Master[]>("/inventory/items",{headers}):[],
+      !agent?authenticatedRequest<Master[]>("/warehouses",{headers}):[],
+      (canWrite || (!agent && company.permissions.includes("inventory.adjust")))?authenticatedRequest<Account[]>("/accounts",{headers}):[],
       canWrite?authenticatedRequest<Entry[]>("/journals?date_from="+period.start_date+"&date_to="+period.end_date,{headers}):[],
     ]).then(([report,items,warehouses,accounts,entries])=>{
       if(active)set({report,items,warehouses,accounts,entries});
@@ -124,7 +127,12 @@ function Ledger({company,period,agent}:{company:Company;period:Period;agent:bool
         <label>수량<input name="quantity" required inputMode="decimal"/></label><button>수불 등록</button>
       </form>
     </fieldset>}
+    {!agent&&state&&<InventoryOperations key={company.id} company={company} start={period.start_date} end={period.end_date}
+      open={period.status==="OPEN"} items={state.items} warehouses={state.warehouses} entries={state.entries}
+      movements={state.report.rows} expenses={state.accounts.filter(a=>a.account_type==="EXPENSE" && a.status==="ACTIVE" && a.posting_allowed)} reload={reload}/>}
     {report && <>
+      {agent&&report.transfers?.map(v=><p key={v.id}>{v.day} 창고 이동 · {v.quantity} · {v.status} · {v.reason}</p>)}
+      {agent&&report.counts?.map(v=><p key={v.id}>{v.day} 실사 · 차이 {v.variance} · {v.status} · {v.reason}</p>)}
       <h3>수량 / 평가금액</h3>
       {!report.balances.length && <p>기준일까지 등록된 수불이 없습니다.</p>}
       {report.issues.map(code=><p role="alert" key={code}>{code} · 연결 전표와 원장 차이를 확인하세요.</p>)}
@@ -138,7 +146,7 @@ function Ledger({company,period,agent}:{company:Company;period:Period;agent:bool
       </details>}
       {report.checks.map(row=><p key={row.account}>{row.account} · 수불부 {row.amount} / 원장 {row.gl} / 차이 {row.difference}</p>)}
       <h3>입출고 및 기표 근거</h3>
-      {report.rows.map(r=><p key={r.id}>{r.day} · {r.item} · {r.warehouse} · {r.kind==="ISSUE"?"출고":"입고"} {r.quantity} / {r.amount} · <Link href={journalLink(r.source)}>원거래</Link> · <Link href={journalLink(r.journal)}>전표 {r.status}</Link> · 증빙 {r.evidence.join(", ")||"연결 없음"}</p>)}
+      {report.rows.map(r=><p key={r.id}>{r.day} · {r.item} · {r.warehouse} · {({ISSUE:"출고",RECEIPT:"입고",TRANSFER_OUT:"이동 출고",TRANSFER_IN:"이동 입고",COUNT_LOSS:"실사 감소",SCRAP:"폐기",SHRINKAGE:"감모",PURCHASE_RETURN:"매입반품",SALES_RETURN:"매출반품"} as Record<string,string>)[r.kind]??r.kind} {r.quantity} / {r.amount} · {r.source&&<Link href={journalLink(r.source)}>원거래</Link>} · {r.journal?<Link href={journalLink(r.journal)}>전표 {r.status}</Link>:r.status} · 증빙 {r.evidence.join(", ")||"연결 없음"}</p>)}
       {agent?<Link href="/inventory">재고 수불부로 이동</Link>:company.permissions.includes("report.export") && ["XLSX","CSV","PDF"].map(fmt=><button key={fmt} disabled={busy || !report.rows.length && !report.checks.length} onClick={()=>void download(fmt)}>{fmt} 내려받기</button>)}
       <p><Link href={periodLink("/closing",company.id,period.id)}>월마감 검토</Link> · 원천 {report.digest}</p>
     </>}
