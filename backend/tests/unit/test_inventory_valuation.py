@@ -36,3 +36,20 @@ def test_fractional_fifo_across_layers():
     stock.receive(D("2.50"), D("20"))
     assert stock.issue(D("1.75")) == D("9")
     assert stock.layers == [(D("2.00"), D("16"))]
+
+
+def test_fifo_transfer_preserves_origin_and_slices():
+    from decimal import Decimal
+    from uuid import uuid4
+
+    a, b = uuid4(), uuid4()
+    origin, destination = Stock("FIFO"), Stock("FIFO")
+    origin.receive(Decimal(5), Decimal(50), a)
+    origin.receive(Decimal(5), Decimal(100), b)
+    slices = origin.take(Decimal(6))
+    assert slices == [(Decimal(5), Decimal(50), a), (Decimal(1), Decimal(20), b)]
+    for quantity, amount, source in slices:
+        destination.receive(quantity, amount, source)
+    assert origin.amount + destination.amount == 150
+    assert origin.quantity + destination.quantity == 10
+    assert destination.take(Decimal(2)) == [(Decimal(2), Decimal(20), a)]
